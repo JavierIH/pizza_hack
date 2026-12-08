@@ -1,0 +1,87 @@
+package dev.javierih.pizzahack.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import com.github.takahirom.roborazzi.captureRoboImage
+import dev.javierih.pizzahack.data.Chain
+import dev.javierih.pizzahack.data.ChollometroParser
+import dev.javierih.pizzahack.data.Deal
+import dev.javierih.pizzahack.data.visible
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Renders the real UI with data parsed from real Chollometro pages (captured 2026-12-08). */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w400dp-h860dp-xxhdpi", application = android.app.Application::class)
+class ScreenshotTest {
+
+    @get:Rule val compose = createComposeRule()
+
+    private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
+
+    private val allDeals: List<Deal> by lazy {
+        val dominos = ChollometroParser.parseCouponPage(res("coupons_dominos.html"), Chain.DOMINOS)
+        val papa = ChollometroParser.parseCouponPage(res("coupons_papajohns.html"), Chain.PAPA_JOHNS)
+        val threads = ChollometroParser.parseSearch(res("search_dominos.html"), Chain.DOMINOS)
+        val mega = threads.first { it.deal.id == "thr:2038611" }
+        val roundup = ChollometroParser.parseRoundup(res("thread_mega.html"), mega.deal)
+        dominos + papa + threads.map { it.deal } + roundup
+    }
+
+    private val noop = object : Actions {
+        override fun scan() {}
+        override fun selectChain(c: Chain?) {}
+        override fun toggleMedium() {}
+        override fun toggleZones() {}
+        override fun toggleCodes() {}
+        override fun copy(code: String) {}
+        override fun open(url: String) {}
+        override fun findStore(c: Chain) {}
+        override fun toggleUsed(id: String) {}
+    }
+
+    private fun state(chain: Chain? = null, onlyCodes: Boolean = false) = UiState(
+        deals = allDeals.distinctBy { it.code ?: it.id }.visible(true, true, onlyCodes, chain),
+        totalCount = allDeals.size,
+        chain = chain,
+        onlyCodes = onlyCodes,
+        lastScan = System.currentTimeMillis() - 3 * 60_000,
+        log = listOf("DMN cupones: 11", "DMN chollos: 19", "DMN recopilatorio #2038611: 22 códigos", "PPJ cupones: 10"),
+    )
+
+    @Test fun home() {
+        compose.setContent { PizzaTheme { MainScreen(state(), noop, animate = false) } }
+        compose.onRoot().captureRoboImage("screenshots/01_home.png")
+    }
+
+    @Test fun dominosCodesOnly() {
+        compose.setContent { PizzaTheme { MainScreen(state(Chain.DOMINOS, onlyCodes = true), noop, animate = false) } }
+        compose.onRoot().captureRoboImage("screenshots/02_dominos_codes.png")
+    }
+
+    @Test fun expandedCard() {
+        val deal = allDeals.first { it.code == "THD15" }
+        compose.setContent {
+            PizzaTheme {
+                Box(Modifier.fillMaxWidth().background(Neon.Void).neonGrid().crt().padding(12.dp)) {
+                    DealCard(deal, used = false, actions = noop)
+                }
+            }
+        }
+        compose.onNodeWithText("Llévate 3 pizzas", substring = true).performClick()
+        compose.onRoot().captureRoboImage("screenshots/03_card_expanded.png")
+    }
+}
