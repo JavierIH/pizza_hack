@@ -1,6 +1,7 @@
 package dev.javierih.pizzahack.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -48,6 +49,16 @@ class OtherParsersTest {
         val p = deals.first { it.code == "PIZZAS499" }
         assertEquals(SizeFit.MEDIUM, p.size)
         assertTrue(p.url.startsWith("https://chollo.to/"))
+        assertNotNull(p.postedAt)
+        assertNull(p.expiresAt)
+    }
+
+    @Test fun telegram_keepsUpToSixMonths() {
+        val in4Months = LocalDate.of(2027, 2, 20).atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant().toEpochMilli()
+        val in8Months = LocalDate.of(2027, 6, 20).atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant().toEpochMilli()
+        val html = res("telegram_chollometro_domino.html")
+        assertTrue(TelegramParser.parse(html, "chollometro", Chain.DOMINOS, in4Months).any { it.code == "PIZZAS499" })
+        assertTrue(TelegramParser.parse(html, "chollometro", Chain.DOMINOS, in8Months).isEmpty())
     }
 
     @Test fun telegram_codeExtraction() {

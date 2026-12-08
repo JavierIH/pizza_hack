@@ -84,6 +84,7 @@ data class Deal(
     val zone: Zone,
     val pickupOnly: Boolean,
     val firstSeen: Long = System.currentTimeMillis(),
+    val postedAt: Long? = null,    // when a message/post was published (Telegram), shown instead of an expiry
 ) {
     val isExpired: Boolean get() = expiresAt != null && expiresAt < System.currentTimeMillis()
 
@@ -92,7 +93,7 @@ data class Deal(
         put("code", code); put("priceLabel", priceLabel); put("price", price); put("details", details)
         put("url", url); put("expiresAt", expiresAt); put("temperature", temperature)
         put("verified", verified); put("size", size.name); put("zone", zone.name)
-        put("pickupOnly", pickupOnly); put("firstSeen", firstSeen)
+        put("pickupOnly", pickupOnly); put("firstSeen", firstSeen); put("postedAt", postedAt)
     }
 
     companion object {
@@ -113,6 +114,7 @@ data class Deal(
             zone = Zone.valueOf(o.getString("zone")),
             pickupOnly = o.optBoolean("pickupOnly"),
             firstSeen = o.optLong("firstSeen", System.currentTimeMillis()),
+            postedAt = if (o.isNull("postedAt") || !o.has("postedAt")) null else o.getLong("postedAt"),
         )
     }
 }

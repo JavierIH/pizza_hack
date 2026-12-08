@@ -24,6 +24,7 @@ internal fun classified(
     id: String, chain: Chain, source: Source, title: String, code: String?, priceLabel: String?,
     details: String?, url: String, expiresAt: Long?, verified: Boolean, isNational: Boolean?,
     temperature: Int? = null,
+    postedAt: Long? = null,
 ): Deal {
     val text = "$title ${details.orEmpty()}"
     return Deal(
@@ -32,7 +33,7 @@ internal fun classified(
         price = priceLabel?.let { Classifier.firstPrice(it) } ?: Classifier.firstPrice(title),
         details = details, url = url, expiresAt = expiresAt, temperature = temperature,
         verified = verified, size = Classifier.size(text), zone = Classifier.zone(text, isNational),
-        pickupOnly = Classifier.pickupOnly(text),
+        pickupOnly = Classifier.pickupOnly(text), postedAt = postedAt,
     )
 }
 
@@ -122,7 +123,8 @@ object DiscoupParser {
  * `tgme_widget_message_text` div. Codes are pulled from phrases like "introduce el código PIZZAS499".
  */
 object TelegramParser {
-    const val MAX_AGE_DAYS = 45L
+    /** Older messages are ignored: codes that old are rarely still valid. */
+    const val MAX_AGE_DAYS = 180L
     private val CODE = Regex(
         "(?i:c[oó]digo|cup[oó]n|code)(?i:\\s+(?:promocional|descuento|de descuento))?\\s*[:=]?\\s*[\"'«“]?([A-Z0-9]{4,16})\\b"
     )
@@ -151,9 +153,9 @@ object TelegramParser {
             val details = text.substringAfter("✨", "").substringBefore("🔰").trim().ifBlank { null }
             val link = Regex("https://chollo\\.to/[A-Za-z0-9]+").find(text)?.value ?: "https://t.me/$post"
             out += classified(
-                id = "tg:$post", chain = chain, source = Source.TELEGRAM, title = title,
+                id = "tg:$post", postedAt = date, chain = chain, source = Source.TELEGRAM, title = title,
                 code = extractCode(text), priceLabel = null, details = details?.let { "$it\n(@$channel)" } ?: "@$channel",
-                url = link, expiresAt = date + MAX_AGE_DAYS * 86_400_000L, verified = false, isNational = null,
+                url = link, expiresAt = null, verified = false, isNational = null,
             )
         }
         return out

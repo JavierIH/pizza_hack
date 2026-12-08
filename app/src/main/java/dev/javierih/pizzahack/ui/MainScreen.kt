@@ -378,7 +378,7 @@ private fun siteHint(s: Site) = when (s) {
     Site.CHOLLOMETRO -> "cupones · chollos · recopilatorios"
     Site.PICODI -> "promos verificadas"
     Site.DISCOUP -> "promos con caducidad"
-    Site.TELEGRAM -> "@chollometro @chollos @descuentos"
+    Site.TELEGRAM -> "@chollometro @chollos @descuentos (6 meses)"
 }
 
 @Composable
@@ -410,6 +410,11 @@ private fun heatColor(t: Int) = when {
 }
 
 private fun expiryLabel(d: Deal): String {
+    if (d.expiresAt == null && d.postedAt != null) {
+        val date = SimpleDateFormat("dd/MM", Locale("es", "ES")).format(Date(d.postedAt))
+        val ago = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis() - d.postedAt)
+        return "PUBLICADO $date · HACE ${ago}d"
+    }
     val e = d.expiresAt ?: return "EN CURSO"
     val days = TimeUnit.MILLISECONDS.toDays(e - System.currentTimeMillis())
     val date = SimpleDateFormat("dd/MM", Locale("es", "ES")).format(Date(e))
@@ -420,6 +425,10 @@ private fun expiryLabel(d: Deal): String {
     }
 }
 private fun expiryColor(d: Deal): Color {
+    if (d.expiresAt == null && d.postedAt != null) {
+        val ago = TimeUnit.MILLISECONDS.toDays(System.currentTimeMillis() - d.postedAt)
+        return if (ago > 60) Neon.Orange else Neon.Dim   // old message: code may be dead
+    }
     val e = d.expiresAt ?: return Neon.Dim
     val days = TimeUnit.MILLISECONDS.toDays(e - System.currentTimeMillis())
     return if (days < 2) Neon.Red else if (days < 5) Neon.Orange else Neon.Dim
