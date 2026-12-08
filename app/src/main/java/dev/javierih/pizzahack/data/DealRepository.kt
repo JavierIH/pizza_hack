@@ -45,6 +45,14 @@ class DealRepository(context: Context) {
     var hideOtherZones: Boolean
         get() = prefs.getBoolean("hideOtherZones", true)
         set(v) = prefs.edit().putBoolean("hideOtherZones", v).apply()
+    fun enabledSites(): Set<Site> =
+        Site.entries.filter { it.name !in prefs.getStringSet(KEY_DISABLED, emptySet())!! }.toSet()
+    fun toggleSite(site: Site) {
+        val s = prefs.getStringSet(KEY_DISABLED, emptySet())!!.toMutableSet()
+        if (!s.add(site.name)) s.remove(site.name)
+        prefs.edit().putStringSet(KEY_DISABLED, s).apply()
+    }
+
     var onlyCodes: Boolean
         get() = prefs.getBoolean("onlyCodes", false)
         set(v) = prefs.edit().putBoolean("onlyCodes", v).apply()
@@ -53,8 +61,9 @@ class DealRepository(context: Context) {
 
     suspend fun scan(): ScanResult = withContext(Dispatchers.IO) {
         val log = mutableListOf<String>()
+        val sites = enabledSites()
         val perChain = coroutineScope {
-            Chain.entries.map { chain -> async { scanChain(chain, log) } }.awaitAll()
+            Chain.entries.map { chain -> async { scanChain(chain, sites, log) } }.awaitAll()
         }
         val merged = dedupe(perChain.flatten())
 
@@ -76,45 +85,48 @@ class DealRepository(context: Context) {
         ScanResult(toStore, fresh, log, now)
     }
 
-    private suspend fun scanChain(chain: Chain, log: MutableList<String>): List<Deal> = coroutineScope {
-        val out = mutableListOf<Deal>()
-        chain.couponSlug?.let { slug ->
-            runCatching { ChollometroParser.parseCouponPage(fetch("${ChollometroParser.BASE}/cupones/$slug"), chain) }
-                .onSuccess { out += it; synchronized(log) { log += "${chain.short} cupones: ${it.size}" } }
-                .onFailure { synchronized(log) { log += "${chain.short} cupones: ERROR ${it.message}" } }
+    private suspend fun scanChain(chain: Chain, sites: Set<Site>, log: MutableList<String>): List<Deal> = coroutineScope {
+        fun note(msg: String) = synchronized(log) { log += msg }
+        fun source(label: String, block: suspend () -> List<Deal>) = async {
+            runCatching { block() }
+                .onSuccess { note("${chain.short} $label: ${it.size}") }
+                .onFailure { note("${chain.short} $label: ERROR ${it.message}") }
+                .getOrDefault(emptyList())
         }
-        val threads = runCatching {
-            val q = URLEncoder.encode(chain.searchQuery, "UTF-8")
-            ChollometroParser.parseSearch(fetch("${ChollometroParser.BASE}/search?q=$q"), chain)
-        }.onFailure { synchronized(log) { log += "${chain.short} chollos: ERROR ${it.message}" } }
-            .getOrDefault(emptyList())
-        out += threads.map { it.deal }
-        synchronized(log) { log += "${chain.short} chollos: ${threads.size}" }
+        val jobs = mutableListOf<kotlinx.coroutines.Deferred<List<Deal>>>()
+        val base = ChollometroParser.BASE
 
-        // Roundup ("megarecopilatorio") threads: open them and pull every listed code.
-        val roundups = threads.filter { it.isRoundup }
-            .sortedByDescending { it.deal.temperature ?: 0 }
-            .take(3)
-        roundups.map { t ->
-            async {
-                runCatching { ChollometroParser.parseRoundup(fetch(t.slugUrl), t.deal) }
-                    .onSuccess { synchronized(log) { log += "${chain.short} recopilatorio #${t.deal.id.removePrefix("thr:")}: ${it.size} códigos" } }
-                    .getOrDefault(emptyList())
+        if (Site.CHOLLOMETRO in sites) {
+            chain.couponSlug?.let { slug ->
+                jobs += source("chollometro/cupones") { ChollometroParser.parseCouponPage(fetch("$base/cupones/$slug"), chain) }
             }
-        }.awaitAll().forEach { out += it }
-        out
+            jobs += source("chollometro/chollos+recopilatorios") {
+                val q = URLEncoder.encode(chain.searchQuery, "UTF-8")
+                val threads = ChollometroParser.parseSearch(fetch("$base/search?q=$q"), chain)
+                // Roundup ("megarecopilatorio") threads: open them and pull every listed code.
+                val roundups = threads.filter { it.isRoundup }.sortedByDescending { it.deal.temperature ?: 0 }.take(3)
+                    .map { t -> async { runCatching { ChollometroParser.parseRoundup(fetch(t.slugUrl), t.deal) }.getOrDefault(emptyList()) } }
+                    .awaitAll().flatten()
+                threads.map { it.deal } + roundups
+            }
+        }
+        if (Site.PICODI in sites) chain.picodiSlug?.let { slug ->
+            jobs += source("picodi") { PicodiParser.parse(fetch("https://www.picodi.com/es/$slug"), chain) }
+        }
+        if (Site.DISCOUP in sites) chain.discoupSlug?.let { slug ->
+            jobs += source("discoup") { DiscoupParser.parse(fetch("https://www.discoup.com/es/ofertas-codigo-descuento-$slug.html"), chain) }
+        }
+        if (Site.TELEGRAM in sites) TELEGRAM_CHANNELS.forEach { ch ->
+            jobs += source("telegram @$ch") {
+                val q = URLEncoder.encode(chain.keywords.first(), "UTF-8")
+                TelegramParser.parse(fetch("https://t.me/s/$ch?q=$q"), ch, chain)
+            }
+        }
+        jobs.awaitAll().flatten()
     }
 
-    /** Same code for the same chain from several sources -> keep the most trustworthy one. */
-    private fun dedupe(all: List<Deal>): List<Deal> {
-        val priority = mapOf(Source.COUPON_PAGE to 0, Source.COMMUNITY to 1, Source.ROUNDUP to 2)
-        val byKey = LinkedHashMap<String, Deal>()
-        for (d in all.sortedBy { priority[it.source] }) {
-            val key = d.code?.let { "${d.chain}:${it.uppercase()}" } ?: d.id
-            if (key !in byKey) byKey[key] = d
-        }
-        return byKey.values.toList()
-    }
+    /** Collapses duplicates across sources, keeping the most trustworthy one (lowest [Source.priority]). */
+    private fun dedupe(all: List<Deal>): List<Deal> = dedupeDeals(all)
 
     private fun fetch(url: String): String {
         val conn = URL(url).openConnection() as HttpURLConnection
@@ -138,6 +150,10 @@ class DealRepository(context: Context) {
         private const val KEY_USED = "used"
         private const val KEY_LAST = "lastScan"
         private const val KEY_LOG = "log"
+        private const val KEY_DISABLED = "disabledSites"
+
+        /** Public Telegram channels searched for each chain (t.me/s/<channel>?q=...). */
+        val TELEGRAM_CHANNELS = listOf("chollometro", "chollos", "descuentos")
         private const val UA =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36"
     }
@@ -158,3 +174,35 @@ fun List<Deal>.visible(onlyMedium: Boolean, hideOtherZones: Boolean, onlyCodes: 
                 .thenBy { it.price ?: Double.MAX_VALUE }
         )
         .toList()
+
+/**
+ * Same code for the same chain -> one entry. Deals without a code are merged when their titles are near-identical
+ * (same promo republished by Picodi / Discoup / Telegram).
+ */
+fun dedupeDeals(all: List<Deal>): List<Deal> {
+    val kept = mutableListOf<Deal>()
+    val codes = HashSet<String>()
+    for (d in all.sortedBy { it.source.priority }) {
+        if (d.code != null) {
+            if (codes.add("${d.chain}:${d.code.uppercase()}")) kept += d
+            continue
+        }
+        val words = titleWords(d.title)
+        val dup = kept.any { k ->
+            k.chain == d.chain && k.code == null && run {
+                val kw = titleWords(k.title)
+                val inter = (words intersect kw).size.toDouble()
+                val jaccard = if (words.isEmpty() || kw.isEmpty()) 0.0 else inter / (words union kw).size
+                jaccard >= 0.6 || (jaccard >= 0.35 && d.price != null && d.price == k.price)
+            }
+        }
+        if (!dup) kept += d
+    }
+    return kept
+}
+
+private val STOP = setOf("de", "la", "el", "en", "y", "a", "con", "por", "tu", "tus", "las", "los", "del", "para", "solo",
+    "cada", "una", "un", "desde", "pizza", "pizzas", "oferta", "promocion", "descuento", "codigo", "cupon")
+
+private fun titleWords(t: String): Set<String> =
+    Classifier.normalize(t).split(Regex("[^a-z0-9,]+")).filter { it.length > 1 && it !in STOP }.toSet()

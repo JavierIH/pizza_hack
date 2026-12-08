@@ -2,37 +2,54 @@ package dev.javierih.pizzahack.data
 
 import org.json.JSONObject
 
-/** The four chains we track. [merchantNames] match Chollometro's `merchantName` field. */
+/**
+ * The chains we track. [merchantNames] match Chollometro's `merchantName`; [keywords] are normalized (lowercase, no
+ * accents) words used to spot the chain in free text (Telegram); slugs are each site's page for the chain.
+ */
 enum class Chain(
     val label: String,
     val short: String,
-    val couponSlug: String?,       // chollometro.com/cupones/<slug>; null = no coupon page
+    val couponSlug: String?,       // chollometro.com/cupones/<slug>
     val searchQuery: String,
     val merchantNames: List<String>,
+    val keywords: List<String>,
+    val picodiSlug: String?,       // picodi.com/es/<slug>
+    val discoupSlug: String?,      // discoup.com/es/ofertas-codigo-descuento-<slug>.html
     val website: String,
     val color: Long,
 ) {
     TELEPIZZA("Telepizza", "TPZ", "telepizza.es", "telepizza", listOf("telepizza"),
+        listOf("telepizza"), "telepizza", "telepizza",
         "https://www.telepizza.es/", 0xFFFF2E4D),
     DOMINOS("Domino's", "DMN", "dominospizza.es", "domino's", listOf("domino's pizza", "domino's", "dominos"),
+        listOf("domino"), "domino-s-pizza", null,
         "https://www.dominospizza.es/es/", 0xFF00B3FF),
     PAPA_JOHNS("Papa John's", "PPJ", "papajohns.es", "papa john's", listOf("papa john's", "papa johns"),
+        listOf("papa john"), "papajohns", "papa-johns",
         "https://www.papajohns.es/", 0xFF39FF14),
     CARLOS("Pizzerías Carlos", "CRL", null, "pizzerias carlos", listOf("pizzerías carlos", "pizzerias carlos", "pizzería carlos"),
+        listOf("pizzeria carlos", "pizzerias carlos"), null, null,
         "https://www.pizzeriascarlos.es/", 0xFFFFD500),
-    // No Chollometro coupon page exists for Pizza Hut; only community threads (merchant "Pizza Hut").
     PIZZA_HUT("Pizza Hut", "PHT", null, "pizza hut", listOf("pizza hut"),
+        listOf("pizza hut", "pizzahut"), "pizzahut", null,
         "https://www.pizzahut.es/", 0xFFB026FF);
 
     fun matchesMerchant(name: String?): Boolean =
         name != null && merchantNames.any { it.equals(name.trim(), ignoreCase = true) }
 }
 
-/** Where the deal came from. */
-enum class Source(val tag: String) {
-    COUPON_PAGE("CUPON"),      // Chollometro's curated coupon page for the chain
-    COMMUNITY("CHOLLO"),       // A community thread
-    ROUNDUP("RECOPILATORIO"),  // A code pulled out of a "megarecopilatorio" thread body
+/** Where the deal came from. [site] groups sources for the on/off toggles; lower [priority] wins on duplicates. */
+enum class Source(val tag: String, val site: Site, val priority: Int) {
+    COUPON_PAGE("CUPON", Site.CHOLLOMETRO, 0),      // Chollometro's curated coupon page for the chain
+    COMMUNITY("CHOLLO", Site.CHOLLOMETRO, 1),       // A community thread
+    ROUNDUP("RECOPILATORIO", Site.CHOLLOMETRO, 2),  // A code pulled out of a "megarecopilatorio" thread body
+    PICODI("PICODI", Site.PICODI, 3),
+    DISCOUP("DISCOUP", Site.DISCOUP, 4),
+    TELEGRAM("TELEGRAM", Site.TELEGRAM, 5),
+}
+
+enum class Site(val label: String) {
+    CHOLLOMETRO("CHOLLOMETRO"), PICODI("PICODI"), DISCOUP("DISCOUP"), TELEGRAM("TELEGRAM"),
 }
 
 /** Does the deal apply to medium pizzas? */

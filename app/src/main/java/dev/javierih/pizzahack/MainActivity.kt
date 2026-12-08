@@ -21,6 +21,7 @@ import androidx.lifecycle.viewModelScope
 import dev.javierih.pizzahack.data.Chain
 import dev.javierih.pizzahack.data.Deal
 import dev.javierih.pizzahack.data.DealRepository
+import dev.javierih.pizzahack.data.Site
 import dev.javierih.pizzahack.data.visible
 import dev.javierih.pizzahack.ui.Actions
 import dev.javierih.pizzahack.ui.CITY
@@ -53,6 +54,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             onlyMedium = repo.onlyMedium,
             hideOtherZones = repo.hideOtherZones,
             onlyCodes = repo.onlyCodes,
+            sites = repo.enabledSites(),
             lastScan = repo.lastScan(),
             log = repo.lastLog(),
         )
@@ -77,6 +79,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleZones() { repo.hideOtherZones = !repo.hideOtherZones; _state.update { it.copy(hideOtherZones = repo.hideOtherZones) }; recompute() }
     fun toggleCodes() { repo.onlyCodes = !repo.onlyCodes; _state.update { it.copy(onlyCodes = repo.onlyCodes) }; recompute() }
     fun toggleUsed(id: String) { repo.toggleUsed(id); recompute() }
+    fun toggleSite(site: Site) {
+        repo.toggleSite(site)
+        _state.update { it.copy(sites = repo.enabledSites()) }
+        // Hide results from a disabled site right away; re-enabling needs a new scan.
+        all = all.filter { it.source.site in repo.enabledSites() }
+        recompute()
+    }
 
     private fun recompute() {
         val s = _state.value
@@ -103,6 +112,7 @@ class MainActivity : ComponentActivity() {
             override fun toggleZones() = vm.toggleZones()
             override fun toggleCodes() = vm.toggleCodes()
             override fun toggleUsed(id: String) = vm.toggleUsed(id)
+            override fun toggleSite(site: Site) = vm.toggleSite(site)
             override fun copy(code: String) {
                 getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("code", code))
                 Toast.makeText(this@MainActivity, "> $code COPIADO", Toast.LENGTH_SHORT).show()

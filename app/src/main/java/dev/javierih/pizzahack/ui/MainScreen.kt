@@ -35,6 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.javierih.pizzahack.data.Chain
 import dev.javierih.pizzahack.data.Deal
+import dev.javierih.pizzahack.data.Site
 import dev.javierih.pizzahack.data.SizeFit
 import dev.javierih.pizzahack.data.Source
 import dev.javierih.pizzahack.data.Zone
@@ -51,6 +52,7 @@ data class UiState(
     val onlyMedium: Boolean = true,
     val hideOtherZones: Boolean = true,
     val onlyCodes: Boolean = false,
+    val sites: Set<Site> = Site.entries.toSet(),
     val scanning: Boolean = false,
     val lastScan: Long = 0,
     val log: List<String> = emptyList(),
@@ -66,6 +68,7 @@ interface Actions {
     fun open(url: String)
     fun findStore(c: Chain)
     fun toggleUsed(id: String)
+    fun toggleSite(site: Site)
 }
 
 const val CP = "28001"
@@ -95,6 +98,7 @@ fun MainScreen(state: UiState, actions: Actions, animate: Boolean = true) {
                 DealCard(deal, used = deal.id in state.usedIds, actions = actions)
             }
             item { StoresPanel(actions) }
+            item { SourcesPanel(state, actions) }
             item { LogPanel(state) }
             item { Spacer(Modifier.height(24.dp)) }
         }
@@ -121,7 +125,7 @@ private fun Header(state: UiState, actions: Actions, animate: Boolean) {
         Spacer(Modifier.height(4.dp))
         TermLine("> TARGET", "$CITY [$CP]", Neon.Acid)
         TermLine("> PAYLOAD", "PIZZA MEDIANA", Neon.Yellow)
-        TermLine("> UPLINK", "chollometro.com", Neon.Cyan)
+        TermLine("> UPLINK", Site.entries.filter { it in state.sites }.joinToString(" · ") { it.label.lowercase() }.ifEmpty { "OFFLINE" }, Neon.Cyan)
         Row(verticalAlignment = Alignment.CenterVertically) {
             val when_ = if (state.lastScan == 0L) "NUNCA" else ago(state.lastScan)
             Text("> LAST SCAN ", style = Type.Term, color = Neon.Dim)
@@ -357,6 +361,27 @@ private fun StoresPanel(actions: Actions) {
 }
 
 @Composable
+private fun SourcesPanel(state: UiState, actions: Actions) {
+    Column(
+        Modifier.fillMaxWidth().pixelBorder(Neon.Magenta, Neon.Panel).padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Text("// FUENTES", style = Type.Pixel, color = Neon.Magenta)
+        Spacer(Modifier.height(6.dp))
+        Site.entries.forEach { site ->
+            Toggle("${site.label}  ${siteHint(site)}", site in state.sites) { actions.toggleSite(site) }
+        }
+    }
+}
+
+private fun siteHint(s: Site) = when (s) {
+    Site.CHOLLOMETRO -> "cupones · chollos · recopilatorios"
+    Site.PICODI -> "promos verificadas"
+    Site.DISCOUP -> "promos con caducidad"
+    Site.TELEGRAM -> "@chollometro @chollos @descuentos"
+}
+
+@Composable
 private fun LogPanel(state: UiState) {
     if (state.log.isEmpty()) return
     var open by remember { mutableStateOf(false) }
@@ -372,6 +397,7 @@ private fun LogPanel(state: UiState) {
 
 private fun sourceColor(s: Source) = when (s) {
     Source.COUPON_PAGE -> Neon.Cyan; Source.COMMUNITY -> Neon.Magenta; Source.ROUNDUP -> Neon.Orange
+    Source.PICODI -> Neon.Acid; Source.DISCOUP -> Neon.Yellow; Source.TELEGRAM -> Neon.Cyan
 }
 private fun sizeColor(s: SizeFit) = when (s) {
     SizeFit.MEDIUM -> Neon.Acid; SizeFit.GENERIC -> Neon.Yellow; SizeFit.OTHER -> Neon.Dim
@@ -384,7 +410,7 @@ private fun heatColor(t: Int) = when {
 }
 
 private fun expiryLabel(d: Deal): String {
-    val e = d.expiresAt ?: return "EXP ??"
+    val e = d.expiresAt ?: return "EN CURSO"
     val days = TimeUnit.MILLISECONDS.toDays(e - System.currentTimeMillis())
     val date = SimpleDateFormat("dd/MM", Locale("es", "ES")).format(Date(e))
     return when {

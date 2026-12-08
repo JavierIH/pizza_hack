@@ -15,6 +15,9 @@ import dev.javierih.pizzahack.data.Chain
 import dev.javierih.pizzahack.data.ChollometroParser
 import dev.javierih.pizzahack.data.Deal
 import dev.javierih.pizzahack.data.visible
+import dev.javierih.pizzahack.data.PicodiParser
+import dev.javierih.pizzahack.data.DiscoupParser
+import dev.javierih.pizzahack.data.dedupeDeals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,7 +41,10 @@ class ScreenshotTest {
         val threads = ChollometroParser.parseSearch(res("search_dominos.html"), Chain.DOMINOS)
         val mega = threads.first { it.deal.id == "thr:2038611" }
         val roundup = ChollometroParser.parseRoundup(res("thread_mega.html"), mega.deal)
-        dominos + papa + threads.map { it.deal } + roundup
+        val picodi = PicodiParser.parse(res("picodi_pizzahut.html"), Chain.PIZZA_HUT) +
+            PicodiParser.parse(res("picodi_papajohns.html"), Chain.PAPA_JOHNS)
+        val discoup = DiscoupParser.parse(res("discoup_telepizza.html"), Chain.TELEPIZZA)
+        dedupeDeals(dominos + papa + threads.map { it.deal } + roundup + picodi + discoup)
     }
 
     private val noop = object : Actions {
@@ -51,6 +57,7 @@ class ScreenshotTest {
         override fun open(url: String) {}
         override fun findStore(c: Chain) {}
         override fun toggleUsed(id: String) {}
+        override fun toggleSite(site: dev.javierih.pizzahack.data.Site) {}
     }
 
     private fun state(chain: Chain? = null, onlyCodes: Boolean = false) = UiState(
@@ -70,6 +77,11 @@ class ScreenshotTest {
     @Test fun dominosCodesOnly() {
         compose.setContent { PizzaTheme { MainScreen(state(Chain.DOMINOS, onlyCodes = true), noop, animate = false) } }
         compose.onRoot().captureRoboImage("screenshots/02_dominos_codes.png")
+    }
+
+    @Test fun pizzaHut() {
+        compose.setContent { PizzaTheme { MainScreen(state(Chain.PIZZA_HUT), noop, animate = false) } }
+        compose.onRoot().captureRoboImage("screenshots/04_pizza_hut.png")
     }
 
     @Test fun expandedCard() {
