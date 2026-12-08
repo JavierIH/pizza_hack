@@ -48,11 +48,19 @@ object Classifier {
         return Zone.UNKNOWN
     }
 
-    fun pickupOnly(text: String): Boolean {
+    private val DELIVERY = listOf("domicilio", "a casa", "envio", "just eat", "glovo", "uber eats", "delivery")
+    private val NOT_DELIVERY = listOf(
+        "recoger", "recogida", "en local", "en el local", "en tienda", "restaurante", "consumir en",
+        "buffet", "bufet", "come y bebe", "comer y beber", "take away",
+    )
+
+    fun channel(text: String): Channel {
         val t = normalize(text)
-        val pickup = "recoger" in t || "recogida" in t || "en local" in t || "en tienda" in t
-        val delivery = "domicilio" in t
-        return pickup && !delivery
+        return when {
+            DELIVERY.any { it in t } -> Channel.DELIVERY
+            NOT_DELIVERY.any { it in t } -> Channel.PICKUP
+            else -> Channel.ANY
+        }
     }
 
     /** First price-like number in the text ("5,95€", "22,47 €", "6.99€"). */

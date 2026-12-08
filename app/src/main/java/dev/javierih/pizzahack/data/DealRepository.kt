@@ -53,6 +53,9 @@ class DealRepository(context: Context) {
         prefs.edit().putStringSet(KEY_DISABLED, s).apply()
     }
 
+    var onlyDelivery: Boolean
+        get() = prefs.getBoolean("onlyDelivery", true)
+        set(v) = prefs.edit().putBoolean("onlyDelivery", v).apply()
     var onlyCodes: Boolean
         get() = prefs.getBoolean("onlyCodes", false)
         set(v) = prefs.edit().putBoolean("onlyCodes", v).apply()
@@ -160,17 +163,21 @@ class DealRepository(context: Context) {
 }
 
 /** Filtering + ordering used by both the UI and notifications. */
-fun List<Deal>.visible(onlyMedium: Boolean, hideOtherZones: Boolean, onlyCodes: Boolean, chain: Chain?): List<Deal> =
+fun List<Deal>.visible(
+    onlyMedium: Boolean, hideOtherZones: Boolean, onlyCodes: Boolean, chain: Chain?, onlyDelivery: Boolean = false,
+): List<Deal> =
     asSequence()
         .filterNot { it.isExpired }
         .filter { chain == null || it.chain == chain }
         .filter { !onlyMedium || it.size != SizeFit.OTHER }
         .filter { !hideOtherZones || it.zone != Zone.ELSEWHERE }
         .filter { !onlyCodes || it.code != null }
+        .filter { !onlyDelivery || it.channel != Channel.PICKUP }
         .sortedWith(
             compareBy<Deal> { it.size.rank }
                 .thenBy { if (it.code != null) 0 else 1 }
                 .thenBy { it.zone.ordinal }
+                .thenBy { if (it.channel == Channel.DELIVERY) 0 else 1 }
                 .thenBy { it.price ?: Double.MAX_VALUE }
         )
         .toList()

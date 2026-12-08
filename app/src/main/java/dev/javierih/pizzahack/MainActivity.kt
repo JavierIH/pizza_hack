@@ -54,6 +54,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             onlyMedium = repo.onlyMedium,
             hideOtherZones = repo.hideOtherZones,
             onlyCodes = repo.onlyCodes,
+            onlyDelivery = repo.onlyDelivery,
             sites = repo.enabledSites(),
             lastScan = repo.lastScan(),
             log = repo.lastLog(),
@@ -77,6 +78,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun selectChain(c: Chain?) { _state.update { it.copy(chain = c) }; recompute() }
     fun toggleMedium() { repo.onlyMedium = !repo.onlyMedium; _state.update { it.copy(onlyMedium = repo.onlyMedium) }; recompute() }
     fun toggleZones() { repo.hideOtherZones = !repo.hideOtherZones; _state.update { it.copy(hideOtherZones = repo.hideOtherZones) }; recompute() }
+    fun toggleDelivery() { repo.onlyDelivery = !repo.onlyDelivery; _state.update { it.copy(onlyDelivery = repo.onlyDelivery) }; recompute() }
     fun toggleCodes() { repo.onlyCodes = !repo.onlyCodes; _state.update { it.copy(onlyCodes = repo.onlyCodes) }; recompute() }
     fun toggleUsed(id: String) { repo.toggleUsed(id); recompute() }
     fun toggleSite(site: Site) {
@@ -90,7 +92,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun recompute() {
         val s = _state.value
         val used = repo.usedIds()
-        val list = all.visible(s.onlyMedium, s.hideOtherZones, s.onlyCodes, s.chain)
+        val list = all.visible(s.onlyMedium, s.hideOtherZones, s.onlyCodes, s.chain, s.onlyDelivery)
             .sortedBy { if (it.id in used) 1 else 0 } // used ones sink to the bottom
         _state.update { it.copy(deals = list, totalCount = all.size, usedIds = used) }
     }
@@ -111,6 +113,7 @@ class MainActivity : ComponentActivity() {
             override fun toggleMedium() = vm.toggleMedium()
             override fun toggleZones() = vm.toggleZones()
             override fun toggleCodes() = vm.toggleCodes()
+            override fun toggleDelivery() = vm.toggleDelivery()
             override fun toggleUsed(id: String) = vm.toggleUsed(id)
             override fun toggleSite(site: Site) = vm.toggleSite(site)
             override fun copy(code: String) {

@@ -75,7 +75,7 @@ object ChollometroParser {
                 verified = verified,
                 size = Classifier.size(text),
                 zone = Zone.NATIONAL, // chain-wide coupon ("tiendas adheridas")
-                pickupOnly = Classifier.pickupOnly(text),
+                channel = Classifier.channel(text),
             )
         }
     }
@@ -128,7 +128,7 @@ object ChollometroParser {
                 verified = false,
                 size = Classifier.size(text),
                 zone = Classifier.zone(text, isNational),
-                pickupOnly = Classifier.pickupOnly(text),
+                channel = Classifier.channel(text),
             )
             out += ThreadInfo(deal, isRoundup(title), url)
         }
@@ -160,7 +160,8 @@ object ChollometroParser {
         val lines = htmlToText(body).lines().map { it.trim() }.filter { it.isNotEmpty() }
 
         var periodEnd: LocalDate? = null
-        var section: SizeFit? = null // size implied by the current section heading ("MEDIANAS", "TAMAÑO FAMILIAR"...)
+        var section: SizeFit? = null
+        var sectionChannel: Channel = Channel.ANY // "Otras opciones a domicilio:" etc. // size implied by the current section heading ("MEDIANAS", "TAMAÑO FAMILIAR"...)
         val byCode = LinkedHashMap<String, Deal>()
         for (line in lines) {
             val norm = Classifier.normalize(line)
@@ -169,15 +170,19 @@ object ChollometroParser {
                 val year = m.groupValues[3].toInt()
                 periodEnd = LocalDate.of(year, month, 1).plusMonths(1).minusDays(1)
                 section = null
+                sectionChannel = Channel.ANY
                 return@let
             }
             if (HEADING.matches(norm)) continue
             val m = CODE_LINE.find(line)
             if (m == null) {
-                if (isSectionHeading(line)) section = when {
-                    "median" in norm -> SizeFit.MEDIUM
-                    "familiar" in norm || "individual" in norm -> SizeFit.OTHER
-                    else -> null
+                if (isSectionHeading(line)) {
+                    section = when {
+                        "median" in norm -> SizeFit.MEDIUM
+                        "familiar" in norm || "individual" in norm -> SizeFit.OTHER
+                        else -> null
+                    }
+                    sectionChannel = Classifier.channel(line)
                 }
                 continue
             }
@@ -205,7 +210,7 @@ object ChollometroParser {
                 size = sizeInSection(text, section),
                 zone = if (parent.zone == Zone.ELSEWHERE) Zone.ELSEWHERE else
                     Classifier.zone(text, null).takeIf { it != Zone.UNKNOWN } ?: parent.zone,
-                pickupOnly = Classifier.pickupOnly(text),
+                channel = Classifier.channel(text).takeIf { it != Channel.ANY } ?: sectionChannel,
             )
             val prev = byCode[code]
             if (prev == null || (prev.expiresAt ?: 0) < (expires ?: 0)) byCode[code] = deal

@@ -33,7 +33,7 @@ internal fun classified(
         price = priceLabel?.let { Classifier.firstPrice(it) } ?: Classifier.firstPrice(title),
         details = details, url = url, expiresAt = expiresAt, temperature = temperature,
         verified = verified, size = Classifier.size(text), zone = Classifier.zone(text, isNational),
-        pickupOnly = Classifier.pickupOnly(text), postedAt = postedAt,
+        channel = Classifier.channel(text), postedAt = postedAt,
     )
 }
 

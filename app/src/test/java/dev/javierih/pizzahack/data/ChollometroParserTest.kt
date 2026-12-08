@@ -20,7 +20,7 @@ class ChollometroParserTest {
         deals.forEach { println("${it.code} | ${it.priceLabel} | ${it.size} | ${it.title}") }
         val thd15 = deals.single { it.code == "THD15" }
         assertEquals(SizeFit.MEDIUM, thd15.size)
-        assertTrue(thd15.pickupOnly)
+        assertEquals(Channel.PICKUP, thd15.channel)
         assertNotNull(deals.singleOrNull { it.code == "FRGRT" })
         assertTrue(deals.none { it.isExpiredAt(dec8Millis) })
     }
@@ -50,6 +50,9 @@ class ChollometroParserTest {
         assertTrue("THD550" in byCode)          // listed under Enero 2027
         assertFalse("THD599" in byCode)         // only listed under Noviembre 2026 -> expired
         assertEquals(SizeFit.MEDIUM, byCode["THD777"]!!.size)
+        assertEquals(Channel.DELIVERY, byCode["THD777"]!!.channel)   // "(Domicilio)"
+        assertEquals(Channel.PICKUP, byCode["THD550"]!!.channel)     // "(Recoger)"
+        assertEquals(Channel.DELIVERY, byCode["LUDO119"]!!.channel)  // under "Otras opciones a domicilio:"
         assertEquals(SizeFit.MEDIUM, byCode["ISIC7"]!!.size)      // under "MEDIANAS" heading
         assertEquals(SizeFit.OTHER, byCode["PT199"]!!.size)       // patatas
         assertEquals(SizeFit.OTHER, byCode["CHOLLO3"]!!.size)     // under "TAMAÑO FAMILIAR"
@@ -63,6 +66,10 @@ class ChollometroParserTest {
         assertEquals(Zone.MADRID, Classifier.zone("Pizza gratis en Madrid", false))
         assertEquals(Zone.ELSEWHERE, Classifier.zone("Pizza GRATIS en Telepizza (Acera del Darro, Granada)", false))
         assertEquals(5.95, Classifier.firstPrice("Pizzas medianas a 5,95€")!!, 0.001)
+        assertEquals(Channel.PICKUP, Classifier.channel("Oferta disponible en restaurante, ven con tu jersey"))
+        assertEquals(Channel.PICKUP, Classifier.channel("PROMOCIÓN BUFFET DE DOMINO'S - Miercoles"))
+        assertEquals(Channel.DELIVERY, Classifier.channel("Cupones activos (A domicilio y Recoger)"))
+        assertEquals(Channel.ANY, Classifier.channel("2x1 en todas las pizzas"))
     }
 
     private fun Deal.isExpiredAt(now: Long) = expiresAt != null && expiresAt < now

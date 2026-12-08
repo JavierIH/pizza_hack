@@ -70,7 +70,7 @@ class OtherParsersTest {
 
     @Test fun dedupe_acrossSources() {
         fun d(id: String, src: Source, title: String, code: String? = null, price: Double? = null) =
-            Deal(id, Chain.PAPA_JOHNS, src, title, code, null, price, null, "u", null, null, false, SizeFit.MEDIUM, Zone.NATIONAL, false)
+            Deal(id, Chain.PAPA_JOHNS, src, title, code, null, price, null, "u", null, null, false, SizeFit.MEDIUM, Zone.NATIONAL, Channel.ANY)
         val out = dedupeDeals(listOf(
             d("a", Source.PICODI, "Super Dúo Papa John's: 2 pizzas por 10,99 € cada", price = 10.99),
             d("b", Source.COUPON_PAGE, "Super Dúo: 2 pizzas medianas por 10,99€ cada una", price = 10.99),

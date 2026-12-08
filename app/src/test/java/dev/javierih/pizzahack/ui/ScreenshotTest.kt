@@ -53,6 +53,7 @@ class ScreenshotTest {
         override fun toggleMedium() {}
         override fun toggleZones() {}
         override fun toggleCodes() {}
+        override fun toggleDelivery() {}
         override fun copy(code: String) {}
         override fun open(url: String) {}
         override fun findStore(c: Chain) {}
@@ -61,7 +62,7 @@ class ScreenshotTest {
     }
 
     private fun state(chain: Chain? = null, onlyCodes: Boolean = false) = UiState(
-        deals = allDeals.distinctBy { it.code ?: it.id }.visible(true, true, onlyCodes, chain),
+        deals = allDeals.distinctBy { it.code ?: it.id }.visible(true, true, onlyCodes, chain, onlyDelivery = true),
         totalCount = allDeals.size,
         chain = chain,
         onlyCodes = onlyCodes,

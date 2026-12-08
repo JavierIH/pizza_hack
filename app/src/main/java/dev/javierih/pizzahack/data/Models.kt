@@ -59,6 +59,13 @@ enum class SizeFit(val tag: String, val rank: Int) {
     OTHER("OTRO", 2),          // family-only, drinks, starters, etc.
 }
 
+/** How the order is fulfilled. */
+enum class Channel(val tag: String?) {
+    DELIVERY("DOMICILIO"),   // explicitly delivery (may also allow pickup)
+    PICKUP("RECOGER/LOCAL"), // pickup or eat-in only
+    ANY(null),               // not stated (e.g. a generic order code)
+}
+
 /** Can it be used in Madrid? */
 enum class Zone(val tag: String) {
     NATIONAL("NACIONAL"),
@@ -82,7 +89,7 @@ data class Deal(
     val verified: Boolean,
     val size: SizeFit,
     val zone: Zone,
-    val pickupOnly: Boolean,
+    val channel: Channel,
     val firstSeen: Long = System.currentTimeMillis(),
     val postedAt: Long? = null,    // when a message/post was published (Telegram), shown instead of an expiry
 ) {
@@ -93,7 +100,7 @@ data class Deal(
         put("code", code); put("priceLabel", priceLabel); put("price", price); put("details", details)
         put("url", url); put("expiresAt", expiresAt); put("temperature", temperature)
         put("verified", verified); put("size", size.name); put("zone", zone.name)
-        put("pickupOnly", pickupOnly); put("firstSeen", firstSeen); put("postedAt", postedAt)
+        put("channel", channel.name); put("firstSeen", firstSeen); put("postedAt", postedAt)
     }
 
     companion object {
@@ -112,7 +119,8 @@ data class Deal(
             verified = o.optBoolean("verified"),
             size = SizeFit.valueOf(o.getString("size")),
             zone = Zone.valueOf(o.getString("zone")),
-            pickupOnly = o.optBoolean("pickupOnly"),
+            channel = runCatching { Channel.valueOf(o.getString("channel")) }
+                .getOrElse { if (o.optBoolean("pickupOnly")) Channel.PICKUP else Channel.ANY },
             firstSeen = o.optLong("firstSeen", System.currentTimeMillis()),
             postedAt = if (o.isNull("postedAt") || !o.has("postedAt")) null else o.getLong("postedAt"),
         )

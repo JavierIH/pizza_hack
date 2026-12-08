@@ -6,6 +6,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +36,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.javierih.pizzahack.data.Chain
+import dev.javierih.pizzahack.data.Channel
 import dev.javierih.pizzahack.data.Deal
 import dev.javierih.pizzahack.data.Site
 import dev.javierih.pizzahack.data.SizeFit
@@ -52,6 +55,7 @@ data class UiState(
     val onlyMedium: Boolean = true,
     val hideOtherZones: Boolean = true,
     val onlyCodes: Boolean = false,
+    val onlyDelivery: Boolean = true,
     val sites: Set<Site> = Site.entries.toSet(),
     val scanning: Boolean = false,
     val lastScan: Long = 0,
@@ -64,6 +68,7 @@ interface Actions {
     fun toggleMedium()
     fun toggleZones()
     fun toggleCodes()
+    fun toggleDelivery()
     fun copy(code: String)
     fun open(url: String)
     fun findStore(c: Chain)
@@ -124,7 +129,7 @@ private fun Header(state: UiState, actions: Actions, animate: Boolean) {
         }
         Spacer(Modifier.height(4.dp))
         TermLine("> TARGET", "$CITY [$CP]", Neon.Acid)
-        TermLine("> PAYLOAD", "PIZZA MEDIANA", Neon.Yellow)
+        TermLine("> PAYLOAD", if (state.onlyDelivery) "PIZZA MEDIANA @ DOMICILIO" else "PIZZA MEDIANA", Neon.Yellow)
         TermLine("> UPLINK", Site.entries.filter { it in state.sites }.joinToString(" · ") { it.label.lowercase() }.ifEmpty { "OFFLINE" }, Neon.Cyan)
         Row(verticalAlignment = Alignment.CenterVertically) {
             val when_ = if (state.lastScan == 0L) "NUNCA" else ago(state.lastScan)
@@ -181,6 +186,7 @@ private fun Tab(label: String, color: Color, selected: Boolean, onClick: () -> U
 @Composable
 private fun Toggles(state: UiState, actions: Actions) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Toggle("SOLO A DOMICILIO", state.onlyDelivery, actions::toggleDelivery)
         Toggle("SOLO MEDIANAS / GENERAL", state.onlyMedium, actions::toggleMedium)
         Toggle("OCULTAR OTRAS CIUDADES", state.hideOtherZones, actions::toggleZones)
         Toggle("SOLO CON CÓDIGO", state.onlyCodes, actions::toggleCodes)
@@ -201,6 +207,7 @@ private fun Toggle(label: String, on: Boolean, onClick: () -> Unit) {
 
 // ------------------------------------------------------------------ deal card
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DealCard(deal: Deal, used: Boolean, actions: Actions) {
     var expanded by remember { mutableStateOf(false) }
@@ -215,16 +222,15 @@ fun DealCard(deal: Deal, used: Boolean, actions: Actions) {
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // tag row
-        Row(
-            Modifier.horizontalScroll(rememberScrollState()),
+        FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Chip(deal.chain.short, Neon.Void, chainColor)
             Chip(deal.source.tag, sourceColor(deal.source))
             Chip(deal.size.tag, sizeColor(deal.size))
             Chip(deal.zone.tag, zoneColor(deal.zone))
-            if (deal.pickupOnly) Chip("RECOGER", Neon.Orange)
+            deal.channel.tag?.let { Chip(it, if (deal.channel == Channel.DELIVERY) Neon.Acid else Neon.Orange) }
             if (deal.verified) Chip("✓ OK", Neon.Acid)
         }
 
