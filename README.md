@@ -1,153 +1,148 @@
 <div align="center">
 
-<img src="docs/hero.gif" width="600" alt="PIZZA//HACK: cabecera animada con efecto glitch">
+<img src="docs/hero.gif" width="600" alt="PIZZA//HACK: animated header with glitch effect">
 
 # PIZZA//HACK
 
-**Escáner de códigos de descuento para pizza, en tu bolsillo y con estética cyberpunk de 8 bits.**
+**A pizza discount code scanner for your pocket, with an 8-bit cyberpunk look.**
 
-*Rastrea la red, filtra el ruido y te avisa cuando aparece un código para tu pizza mediana a domicilio.*
+*It sweeps the web, filters out the noise and pings you when a code shows up for a medium pizza delivered to your door.*
 
 [![Release](https://img.shields.io/github/v/release/JavierIH/pizza_hack?style=for-the-badge&color=ff2bd6&labelColor=07040f)](https://github.com/JavierIH/pizza_hack/releases/latest)
-[![Licencia: GPL v3](https://img.shields.io/badge/licencia-GPLv3-00f0ff?style=for-the-badge&labelColor=07040f)](LICENSE)
-[![Android 8+](https://img.shields.io/badge/android-8.0%2B-39ff14?style=for-the-badge&logo=android&logoColor=39ff14&labelColor=07040f)](#-instalación)
-[![Kotlin + Compose](https://img.shields.io/badge/kotlin-compose-ffd500?style=for-the-badge&logo=kotlin&logoColor=ffd500&labelColor=07040f)](#-compilar-desde-el-código)
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-00f0ff?style=for-the-badge&labelColor=07040f)](LICENSE)
+[![Android 8+](https://img.shields.io/badge/android-8.0%2B-39ff14?style=for-the-badge&logo=android&logoColor=39ff14&labelColor=07040f)](#install)
+[![Kotlin + Compose](https://img.shields.io/badge/kotlin-compose-ffd500?style=for-the-badge&logo=kotlin&logoColor=ffd500&labelColor=07040f)](#build-from-source)
 
-**[⬇ Descargar APK](https://github.com/JavierIH/pizza_hack/releases/latest)**
+**[Download the APK](https://github.com/JavierIH/pizza_hack/releases/latest)**
 
 </div>
 
 ---
 
 ```
-> TARGET   TU CIUDAD [CP]
-> PAYLOAD  PIZZA MEDIANA @ DOMICILIO
-> UPLINK   chollometro · picodi · discoup · telegram
-> STATUS   ESCANEANDO…  ████████████░░░░  37/65 HITS
+> TARGET   YOUR CITY [POSTCODE]
+> PAYLOAD  MEDIUM PIZZA @ DELIVERY
+> UPLINK   coupon sites · deal communities · public channels
+> STATUS   SCANNING…  ████████████░░░░  37/65 HITS
 ```
 
-Los códigos de descuento de pizza están repartidos entre webs de cupones, hilos de foros, recopilatorios de cientos de líneas y canales de Telegram. Muchos están caducados, solo valen para recoger, son de otra ciudad o son para la familiar cuando tú quieres una mediana.
+Pizza discount codes are scattered across coupon sites, forum threads, roundup posts hundreds of lines long and public message channels. Many have expired, are pickup-only, belong to another city, or are for the family size when all you want is a medium.
 
-**PIZZA//HACK lo revisa todo por ti.** Busca en cuatro fuentes, saca cada código, descarta lo que no te sirve, quita duplicados y te deja una lista limpia, ordenada y lista para copiar.
+**PIZZA//HACK goes through all of it for you.** It searches several sources, pulls out every code, drops what doesn't apply to you, merges duplicates and hands you a clean list, sorted and ready to copy.
 
 <div align="center">
-<img src="docs/demo.gif" width="360" alt="Demo: lista de códigos, editor de ubicación y filtro por cadena">
+<img src="docs/demo.gif" width="360" alt="Demo: code list, location editor and per-chain filter">
 </div>
 
-## ⚡ Qué hace
+## Features
 
 | | |
 |---|---|
-| 🍕 **5 cadenas** | Telepizza, Domino's, Papa John's, Pizzerías Carlos y Pizza Hut |
-| 📡 **4 fuentes** | Chollometro (cupones, chollos y megarecopilatorios), Picodi, Discoup y canales públicos de Telegram |
-| 🧠 **Clasificación automática** | Tamaño (mediana / general / otra), canal (domicilio / recoger) y zona (nacional / tu zona / otra ciudad) |
-| 🧹 **Sin duplicados** | Fusiona el mismo código o la misma promo aunque venga de varias fuentes, y se queda con la más fiable |
-| 📍 **Tu ubicación** | Ciudad, código postal y región editables: las ofertas locales se marcan como `TU ZONA` |
-| 🔔 **Avisos** | Revisa cada 4 horas en segundo plano y te notifica los códigos nuevos que pasan tus filtros |
-| 📋 **Un toque** | Copia el código, abre la oferta o busca el local de la cadena más cercano |
-| ✅ **Memoria** | Marca códigos como usados y bajan al final de la lista |
+| **5 pizza chains** | Telepizza, Domino's, Papa John's, Pizzerías Carlos and Pizza Hut (Spain) |
+| **Several sources** | Coupon pages, community deals, roundup threads and public channels, each one can be switched on or off |
+| **Automatic classification** | Size (medium / any / other), channel (delivery / pickup) and zone (nationwide / your area / another city) |
+| **No duplicates** | The same code or promo coming from several sources shows up once, from the most reliable one |
+| **Your location** | Editable city, postcode and region: local deals are tagged `TU ZONA` (your area) |
+| **Alerts** | Scans every 4 hours in the background and notifies you of new codes that pass your filters |
+| **One tap** | Copy the code, open the deal or find the nearest store of that chain |
+| **Memory** | Mark codes as used and they sink to the bottom of the list |
 
-## 🔍 Cómo funciona
+## How it works
 
 ```
- ┌─────────────┐   ┌──────────┐   ┌──────────┐   ┌──────────────┐
- │ Chollometro │   │  Picodi  │   │ Discoup  │   │   Telegram   │
- │ cupones     │   │          │   │          │   │ @chollometro │
- │ chollos     │   │          │   │          │   │ @chollos     │
- │ recopilat.  │   │          │   │          │   │ @descuentos  │
- └──────┬──────┘   └────┬─────┘   └────┬─────┘   └──────┬───────┘
-        └───────────────┴──────┬───────┴────────────────┘
-                               ▼
-                    ┌─────────────────────┐
-                    │   PARSERS (HTML)    │  extrae título, código, precio,
-                    └──────────┬──────────┘  caducidad y fecha
-                               ▼
-                    ┌─────────────────────┐
-                    │     CLASSIFIER      │  tamaño · canal · zona
-                    └──────────┬──────────┘
-                               ▼
-                    ┌─────────────────────┐
-                    │       DEDUPE        │  mismo código / títulos casi iguales
-                    └──────────┬──────────┘
-                               ▼
-                    ┌─────────────────────┐
-                    │  FILTROS + ORDEN    │──▶ 📱 lista   🔔 notificación
-                    └─────────────────────┘
+ ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
+ │ coupon pages │   │  community   │   │   roundup    │   │    public    │
+ │              │   │    deals     │   │   threads    │   │   channels   │
+ └──────┬───────┘   └──────┬───────┘   └──────┬───────┘   └──────┬───────┘
+        └──────────────────┴────────┬─────────┴──────────────────┘
+                                    ▼
+                         ┌─────────────────────┐
+                         │   PARSERS (HTML)    │  title, code, price,
+                         └──────────┬──────────┘  expiry and post date
+                                    ▼
+                         ┌─────────────────────┐
+                         │     CLASSIFIER      │  size · channel · zone
+                         └──────────┬──────────┘
+                                    ▼
+                         ┌─────────────────────┐
+                         │       DEDUPE        │  same code / near-identical titles
+                         └──────────┬──────────┘
+                                    ▼
+                         ┌─────────────────────┐
+                         │  FILTERS + RANKING  │──▶  list  ·  notification
+                         └─────────────────────┘
 ```
 
-Todo ocurre **en el móvil**: no hay servidor, no hay cuentas y no se envían datos a ningún sitio. Tu ubicación solo se guarda en las preferencias de la app.
+Everything runs **on the phone**: no server, no accounts, and nothing about you is sent anywhere. Your location is only stored in the app's preferences.
 
-### Etiquetas
+### Tags
 
-| Etiqueta | Significado |
+The interface is in Spanish. This is what the tags on each card mean:
+
+| Tag | Meaning |
 |---|---|
-| `CUPON` `CHOLLO` `RECOPILATORIO` `PICODI` `DISCOUP` `TELEGRAM` | De dónde salió |
-| `MEDIANA` `GENERAL` | Vale para medianas, o para toda la carta |
-| `NACIONAL` `TU ZONA` `VERIFICAR ZONA` `OTRA ZONA` | Dónde se puede usar |
-| `DOMICILIO` `RECOGER/LOCAL` | Envío a casa, o solo recoger / comer allí |
-| `✓ OK` | Verificado por la fuente |
+| `CUPON` `CHOLLO` `RECOPILATORIO` … | Where the code came from: coupon page, community deal, roundup thread, and so on |
+| `MEDIANA` `GENERAL` | Valid for medium pizzas, or for the whole menu |
+| `NACIONAL` `TU ZONA` `VERIFICAR ZONA` `OTRA ZONA` | Nationwide, your area, check the area, another city |
+| `DOMICILIO` `RECOGER/LOCAL` | Delivery, or pickup / eat-in only |
+| `✓ OK` | Verified by the source |
 
-Los mensajes de Telegram no tienen fecha de caducidad, así que en su lugar se muestra cuándo se publicaron (y en naranja si tienen más de 60 días).
+Posts from public channels have no expiry date, so the card shows when they were posted instead (in orange once older than 60 days).
 
-## 📲 Instalación
+## Install
 
-1. Descarga `pizza-hack-v0.1.apk` desde la [última release](https://github.com/JavierIH/pizza_hack/releases/latest).
-2. Ábrelo en el móvil y permite instalar apps de origen desconocido si te lo pide.
-3. Toca **`> TARGET [EDITAR]`** en la cabecera, pon tu ciudad, código postal y región, y pulsa **GUARDAR + SCAN**.
+1. Download `pizza-hack-v0.1.apk` from the [latest release](https://github.com/JavierIH/pizza_hack/releases/latest).
+2. Open it on your phone and allow installs from unknown sources if asked.
+3. Tap **`> TARGET [EDITAR]`** in the header, enter your city, postcode and region, and hit **GUARDAR + SCAN** (save + scan).
 
-Necesita Android 8.0 o superior.
+Requires Android 8.0 or later.
 
-## 🛠 Compilar desde el código
+## Build from source
 
-Necesitas JDK 17 y el Android SDK (API 35).
+You need JDK 17 and the Android SDK (API 35).
 
 ```bash
 git clone https://github.com/JavierIH/pizza_hack.git
 cd pizza_hack
-./gradlew :app:assembleRelease          # APK en app/build/outputs/apk/release/
-./gradlew :app:testDebugUnitTest        # tests con HTML real capturado
+./gradlew :app:assembleRelease          # APK in app/build/outputs/apk/release/
+./gradlew :app:testDebugUnitTest        # tests against captured real-world HTML
 ```
 
-Las capturas y los GIF se renderizan sin emulador (Robolectric + Roborazzi):
+Screenshots and GIFs are rendered without an emulator (Robolectric + Roborazzi):
 
 ```bash
 ./gradlew :app:recordRoborazziDebug --tests '*ScreenshotTest*'       # app/screenshots/
 README_MEDIA=1 ./gradlew :app:recordRoborazziDebug --tests '*ReadmeMediaTest*'
 python3 docs/make_gifs.py                                            # docs/*.gif
-LIVE=1 ./gradlew :app:testDebugUnitTest --tests '*LiveScanTest*'     # escaneo contra las webs reales
+LIVE=1 ./gradlew :app:testDebugUnitTest --tests '*LiveScanTest*'     # scan the live sites
 ```
 
-### Estructura
+### Layout
 
 ```
 app/src/main/java/dev/javierih/pizzahack/
-├── data/
-│   ├── ChollometroParser.kt   cupones, búsqueda y recopilatorios de Chollometro
-│   ├── OtherParsers.kt        Picodi, Discoup y Telegram
-│   ├── Classifier.kt          tamaño, canal, zona y precio a partir de texto libre
-│   ├── DealRepository.kt      escaneo en paralelo, caché, ajustes y deduplicado
-│   └── Models.kt              Deal, Chain, Zone, Location…
-├── ui/                        Compose: pantalla, tema neón, efectos CRT y glitch
-├── work/ScanWorker.kt         escaneo periódico y notificaciones
+├── data/        parsers, classifier, repository (parallel scan, cache, settings, dedupe), models
+├── ui/          Compose screen, neon theme, CRT and glitch effects
+├── work/        periodic background scan and notifications
 └── MainActivity.kt
 ```
 
-## 🖼 Capturas
+## Screenshots
 
 <div align="center">
-<img src="app/screenshots/01_home.png" width="200" alt="Inicio">
-<img src="app/screenshots/02_dominos_codes.png" width="200" alt="Solo códigos de Domino's">
+<img src="app/screenshots/01_home.png" width="200" alt="Home">
+<img src="app/screenshots/02_dominos_codes.png" width="200" alt="Domino's codes only">
 <img src="app/screenshots/04_pizza_hut.png" width="200" alt="Pizza Hut">
-<img src="app/screenshots/05_location.png" width="200" alt="Editor de ubicación">
+<img src="app/screenshots/05_location.png" width="200" alt="Location editor">
 </div>
 
-## ⚠️ Aviso
+## Disclaimer
 
-Proyecto personal sin relación con ninguna de las cadenas ni con las webs consultadas; sus marcas pertenecen a sus dueños. La app solo lee páginas públicas, como lo harías tú desde el navegador. Que un código aparezca no garantiza que funcione: comprueba las condiciones y que tu local lo acepta.
+A personal project, not affiliated with any of the chains or the sites it reads; their trademarks belong to their owners. The app only reads public pages, just like you would in a browser. A code being listed doesn't mean it works: check the terms and that your local store accepts it.
 
-## 📜 Licencia
+## License
 
-[GNU General Public License v3.0](LICENSE). Puedes usar, estudiar, modificar y compartir este código; si distribuyes una versión modificada, tiene que seguir siendo GPL v3 y con el código fuente disponible.
+[GNU General Public License v3.0](LICENSE). You can use, study, modify and share this code; if you distribute a modified version, it must stay under GPL v3 with its source code available.
 
 <div align="center">
 
