@@ -28,9 +28,11 @@ object Classifier {
         return if ("pizza" in t) SizeFit.GENERIC else SizeFit.OTHER
     }
 
-    private val HOME = listOf("madrid")
+    /** Terms of the user's [Location]; set by [DealRepository] before scanning. */
+    @Volatile var home: List<String> = Location.DEFAULT.terms()
+
     private val ELSEWHERE = listOf(
-        "barcelona", "valencia", "sevilla", "malaga", "granada", "bilbao", "zaragoza", "murcia",
+        "madrid", "barcelona", "valencia", "sevilla", "malaga", "granada", "bilbao", "zaragoza", "murcia",
         "alicante", "cordoba", "valladolid", "vigo", "gijon", "oviedo", "coruna", "pamplona",
         "san sebastian", "donostia", "santander", "cadiz", "almeria", "huelva", "jaen", "badajoz",
         "caceres", "salamanca", "burgos", "leon", "tarragona", "girona", "lleida", "castellon",
@@ -40,10 +42,10 @@ object Classifier {
         "acera del darro", "san fermin", "niza",
     )
 
-    fun zone(text: String, isNational: Boolean?): Zone {
+    fun zone(text: String, isNational: Boolean?, home: List<String> = this.home): Zone {
         if (isNational == true) return Zone.NATIONAL
         val t = normalize(text)
-        if (HOME.any { it in t }) return Zone.MADRID
+        if (home.any { it in t }) return Zone.LOCAL
         if (ELSEWHERE.any { Regex("\\b${Regex.escape(it)}\\b").containsMatchIn(t) }) return Zone.ELSEWHERE
         return Zone.UNKNOWN
     }

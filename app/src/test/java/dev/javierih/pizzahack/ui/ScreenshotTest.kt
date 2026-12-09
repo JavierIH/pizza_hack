@@ -59,6 +59,7 @@ class ScreenshotTest {
         override fun findStore(c: Chain) {}
         override fun toggleUsed(id: String) {}
         override fun toggleSite(site: dev.javierih.pizzahack.data.Site) {}
+        override fun setLocation(loc: dev.javierih.pizzahack.data.Location) {}
     }
 
     private fun state(chain: Chain? = null, onlyCodes: Boolean = false) = UiState(
@@ -96,5 +97,11 @@ class ScreenshotTest {
         }
         compose.onNodeWithText("Llévate 3 pizzas", substring = true).performClick()
         compose.onRoot().captureRoboImage("screenshots/03_card_expanded.png")
+    }
+
+    @Test fun locationEditor() {
+        compose.setContent { PizzaTheme { MainScreen(state(), noop, animate = false) } }
+        compose.onNodeWithText("[✎]", substring = true).performClick()
+        compose.onRoot().captureRoboImage("screenshots/05_location.png")
     }
 }

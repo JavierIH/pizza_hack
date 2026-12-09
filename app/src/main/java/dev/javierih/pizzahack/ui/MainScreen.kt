@@ -2,6 +2,8 @@ package dev.javierih.pizzahack.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,12 +34,16 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.javierih.pizzahack.data.Chain
 import dev.javierih.pizzahack.data.Channel
 import dev.javierih.pizzahack.data.Deal
+import dev.javierih.pizzahack.data.Location
 import dev.javierih.pizzahack.data.Site
 import dev.javierih.pizzahack.data.SizeFit
 import dev.javierih.pizzahack.data.Source
@@ -57,6 +63,7 @@ data class UiState(
     val onlyCodes: Boolean = false,
     val onlyDelivery: Boolean = true,
     val sites: Set<Site> = Site.entries.toSet(),
+    val location: Location = Location.DEFAULT,
     val scanning: Boolean = false,
     val lastScan: Long = 0,
     val log: List<String> = emptyList(),
@@ -74,10 +81,8 @@ interface Actions {
     fun findStore(c: Chain)
     fun toggleUsed(id: String)
     fun toggleSite(site: Site)
+    fun setLocation(loc: Location)
 }
-
-const val CP = "28001"
-const val CITY = "MADRID"
 
 @Composable
 fun MainScreen(state: UiState, actions: Actions, animate: Boolean = true) {
@@ -102,7 +107,7 @@ fun MainScreen(state: UiState, actions: Actions, animate: Boolean = true) {
             items(state.deals, key = { it.id }) { deal ->
                 DealCard(deal, used = deal.id in state.usedIds, actions = actions)
             }
-            item { StoresPanel(actions) }
+            item { StoresPanel(state, actions) }
             item { SourcesPanel(state, actions) }
             item { LogPanel(state) }
             item { Spacer(Modifier.height(24.dp)) }
@@ -128,7 +133,12 @@ private fun Header(state: UiState, actions: Actions, animate: Boolean) {
             }
         }
         Spacer(Modifier.height(4.dp))
-        TermLine("> TARGET", "$CITY [$CP]", Neon.Acid)
+        var editing by remember { mutableStateOf(false) }
+        Row(Modifier.clickable { editing = !editing }) {
+            TermLine("> TARGET", state.location.label, Neon.Acid)
+            Text(if (editing) "  [-]" else "  [✎]", style = Type.Term, color = Neon.Dim)
+        }
+        if (editing) LocationEditor(state.location) { loc -> editing = false; actions.setLocation(loc) }
         TermLine("> PAYLOAD", if (state.onlyDelivery) "PIZZA MEDIANA @ DOMICILIO" else "PIZZA MEDIANA", Neon.Yellow)
         TermLine("> UPLINK", Site.entries.filter { it in state.sites }.joinToString(" · ") { it.label.lowercase() }.ifEmpty { "OFFLINE" }, Neon.Cyan)
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -145,6 +155,42 @@ private fun Header(state: UiState, actions: Actions, animate: Boolean) {
             modifier = Modifier.fillMaxWidth(),
             big = true,
         ) { if (!state.scanning) actions.scan() }
+    }
+}
+
+@Composable
+private fun LocationEditor(current: Location, onSave: (Location) -> Unit) {
+    var city by remember { mutableStateOf(current.city) }
+    var cp by remember { mutableStateOf(current.postalCode) }
+    var region by remember { mutableStateOf(current.region) }
+    Column(
+        Modifier.fillMaxWidth().pixelBorder(Neon.Acid, Neon.Void, px = 2.dp).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Field("CIUDAD", city, KeyboardType.Text) { city = it }
+        Field("C.P.", cp, KeyboardType.Number) { cp = it.filter(Char::isDigit).take(5) }
+        Field("REGIÓN", region, KeyboardType.Text) { region = it }
+        Text("Región: provincia o comunidad (sus ofertas cuentan como TU ZONA).", style = Type.TermSmall)
+        PixelButton(
+            "GUARDAR + SCAN",
+            color = if (city.isBlank()) Neon.Dim else Neon.Acid,
+            modifier = Modifier.fillMaxWidth(),
+        ) { if (city.isNotBlank()) onSave(Location(city.trim(), cp.trim(), region.trim())) }
+    }
+}
+
+@Composable
+private fun Field(label: String, value: String, type: KeyboardType, onChange: (String) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text("$label>", style = Type.Term, color = Neon.Dim, modifier = Modifier.width(72.dp))
+        BasicTextField(
+            value, onChange,
+            singleLine = true,
+            textStyle = Type.Term.copy(color = Neon.Acid),
+            cursorBrush = SolidColor(Neon.Acid),
+            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, keyboardType = type),
+            modifier = Modifier.weight(1f).pixelBorder(Neon.Grid, Neon.Panel, px = 2.dp).padding(horizontal = 8.dp, vertical = 4.dp),
+        )
     }
 }
 
@@ -346,12 +392,12 @@ private fun EmptyState(state: UiState) {
 }
 
 @Composable
-private fun StoresPanel(actions: Actions) {
+private fun StoresPanel(state: UiState, actions: Actions) {
     Column(
         Modifier.fillMaxWidth().pixelBorder(Neon.Cyan, Neon.Panel).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text("// ZONA $CP", style = Type.Pixel, color = Neon.Cyan)
+        Text("// ZONA ${state.location.label}", style = Type.Pixel, color = Neon.Cyan)
         Text(
             "Los cupones de cadena valen en \"tiendas adheridas\". Comprueba que tu local los acepta:",
             style = Type.TermSmall.copy(color = Neon.Text.copy(alpha = 0.8f)),
@@ -409,7 +455,7 @@ private fun sizeColor(s: SizeFit) = when (s) {
     SizeFit.MEDIUM -> Neon.Acid; SizeFit.GENERIC -> Neon.Yellow; SizeFit.OTHER -> Neon.Dim
 }
 private fun zoneColor(z: Zone) = when (z) {
-    Zone.NATIONAL -> Neon.Cyan; Zone.MADRID -> Neon.Acid; Zone.UNKNOWN -> Neon.Orange; Zone.ELSEWHERE -> Neon.Red
+    Zone.NATIONAL -> Neon.Cyan; Zone.LOCAL -> Neon.Acid; Zone.UNKNOWN -> Neon.Orange; Zone.ELSEWHERE -> Neon.Red
 }
 private fun heatColor(t: Int) = when {
     t >= 500 -> Neon.Red; t >= 150 -> Neon.Orange; t >= 0 -> Neon.Yellow; else -> Neon.Cyan

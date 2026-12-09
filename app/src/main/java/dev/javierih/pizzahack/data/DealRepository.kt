@@ -22,6 +22,10 @@ class DealRepository(context: Context) {
 
     private val prefs = context.applicationContext.getSharedPreferences("pizzahack", Context.MODE_PRIVATE)
 
+    init {
+        Classifier.home = location.terms()
+    }
+
     // ------------------------------------------------------------------ cached state
 
     fun cachedDeals(): List<Deal> = runCatching {
@@ -52,6 +56,21 @@ class DealRepository(context: Context) {
         if (!s.add(site.name)) s.remove(site.name)
         prefs.edit().putStringSet(KEY_DISABLED, s).apply()
     }
+
+    var location: Location
+        get() = Location(
+            city = prefs.getString("locCity", null) ?: Location.DEFAULT.city,
+            postalCode = prefs.getString("locPostalCode", null) ?: Location.DEFAULT.postalCode,
+            region = prefs.getString("locRegion", null) ?: Location.DEFAULT.region,
+        )
+        set(v) {
+            prefs.edit()
+                .putString("locCity", v.city.trim())
+                .putString("locPostalCode", v.postalCode.trim())
+                .putString("locRegion", v.region.trim())
+                .apply()
+            Classifier.home = v.terms()
+        }
 
     var onlyDelivery: Boolean
         get() = prefs.getBoolean("onlyDelivery", true)

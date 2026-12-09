@@ -21,11 +21,10 @@ import androidx.lifecycle.viewModelScope
 import dev.javierih.pizzahack.data.Chain
 import dev.javierih.pizzahack.data.Deal
 import dev.javierih.pizzahack.data.DealRepository
+import dev.javierih.pizzahack.data.Location
 import dev.javierih.pizzahack.data.Site
 import dev.javierih.pizzahack.data.visible
 import dev.javierih.pizzahack.ui.Actions
-import dev.javierih.pizzahack.ui.CITY
-import dev.javierih.pizzahack.ui.CP
 import dev.javierih.pizzahack.ui.MainScreen
 import dev.javierih.pizzahack.ui.PizzaTheme
 import dev.javierih.pizzahack.ui.UiState
@@ -56,6 +55,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             onlyCodes = repo.onlyCodes,
             onlyDelivery = repo.onlyDelivery,
             sites = repo.enabledSites(),
+            location = repo.location,
             lastScan = repo.lastScan(),
             log = repo.lastLog(),
         )
@@ -63,8 +63,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (System.currentTimeMillis() - repo.lastScan() > 30 * 60_000L) scan()
     }
 
+    private var rescanQueued = false
+
     fun scan() {
-        if (_state.value.scanning) return
+        if (_state.value.scanning) { rescanQueued = true; return }
         _state.update { it.copy(scanning = true) }
         viewModelScope.launch {
             runCatching { repo.scan() }
@@ -72,7 +74,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 .onFailure { e -> _state.update { it.copy(log = listOf("FATAL: ${e.message}")) } }
             _state.update { it.copy(scanning = false) }
             recompute()
+            if (rescanQueued) { rescanQueued = false; scan() }
         }
+    }
+
+    /** Zones are classified while parsing, so a new location needs a fresh scan. */
+    fun setLocation(loc: Location) {
+        if (loc.city.isBlank() || loc == repo.location) return
+        repo.location = loc
+        _state.update { it.copy(location = repo.location) }
+        scan()
     }
 
     fun selectChain(c: Chain?) { _state.update { it.copy(chain = c) }; recompute() }
@@ -116,13 +127,15 @@ class MainActivity : ComponentActivity() {
             override fun toggleDelivery() = vm.toggleDelivery()
             override fun toggleUsed(id: String) = vm.toggleUsed(id)
             override fun toggleSite(site: Site) = vm.toggleSite(site)
+            override fun setLocation(loc: Location) = vm.setLocation(loc)
             override fun copy(code: String) {
                 getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("code", code))
                 Toast.makeText(this@MainActivity, "> $code COPIADO", Toast.LENGTH_SHORT).show()
             }
             override fun open(url: String) = view(Uri.parse(url))
-            override fun findStore(c: Chain) =
-                view(Uri.parse("geo:0,0?q=" + Uri.encode("${c.label} $CP $CITY")))
+            override fun findStore(c: Chain) = vm.state.value.location.let { loc ->
+                view(Uri.parse("geo:0,0?q=" + Uri.encode("${c.label} ${loc.postalCode} ${loc.city}".replace(Regex("\\s+"), " "))))
+            }
         }
 
         setContent {

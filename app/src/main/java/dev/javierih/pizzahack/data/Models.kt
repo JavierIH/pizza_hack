@@ -66,10 +66,10 @@ enum class Channel(val tag: String?) {
     ANY(null),               // not stated (e.g. a generic order code)
 }
 
-/** Can it be used in Madrid? */
+/** Can it be used in the user's [Location]? */
 enum class Zone(val tag: String) {
     NATIONAL("NACIONAL"),
-    MADRID("MADRID"),
+    LOCAL("TU ZONA"),
     UNKNOWN("VERIFICAR ZONA"),
     ELSEWHERE("OTRA ZONA"),
 }
@@ -118,12 +118,26 @@ data class Deal(
             temperature = if (o.isNull("temperature") || !o.has("temperature")) null else o.getInt("temperature"),
             verified = o.optBoolean("verified"),
             size = SizeFit.valueOf(o.getString("size")),
-            zone = Zone.valueOf(o.getString("zone")),
+            zone = runCatching { Zone.valueOf(o.getString("zone")) }
+                .getOrElse { if (o.optString("zone") == "MADRID") Zone.LOCAL else Zone.UNKNOWN },
             channel = runCatching { Channel.valueOf(o.getString("channel")) }
                 .getOrElse { if (o.optBoolean("pickupOnly")) Channel.PICKUP else Channel.ANY },
             firstSeen = o.optLong("firstSeen", System.currentTimeMillis()),
             postedAt = if (o.isNull("postedAt") || !o.has("postedAt")) null else o.getLong("postedAt"),
         )
+    }
+}
+
+/** Where the user orders from (editable in the app). Deals mentioning it are tagged [Zone.LOCAL]. */
+data class Location(val city: String, val postalCode: String, val region: String = "") {
+    val label: String get() = city.trim().uppercase() + if (postalCode.isBlank()) "" else " [${postalCode.trim()}]"
+
+    /** Normalized words that mark a deal as local: city, postal code and region (province / comunidad). */
+    fun terms(): List<String> =
+        listOf(city, postalCode, region).map { Classifier.normalize(it).trim() }.filter { it.length >= 3 }.distinct()
+
+    companion object {
+        val DEFAULT = Location("Madrid", "28001", "Madrid")
     }
 }
 
