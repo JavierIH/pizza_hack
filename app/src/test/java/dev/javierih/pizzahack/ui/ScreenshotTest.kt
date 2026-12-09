@@ -104,7 +104,7 @@ class ScreenshotTest {
 
     @Test fun locationEditor() {
         compose.setContent { PizzaTheme { MainScreen(state(), noop, animate = false) } }
-        compose.onNodeWithText("[✎]", substring = true).performClick()
+        compose.onNodeWithText("[EDITAR]", substring = true).performClick()
         compose.onRoot().captureRoboImage("screenshots/05_location.png")
     }
 }

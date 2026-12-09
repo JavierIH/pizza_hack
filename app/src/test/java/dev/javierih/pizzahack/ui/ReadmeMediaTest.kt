@@ -47,7 +47,7 @@ class ReadmeMediaTest {
 
     @Test fun dominos() = scene("dominos") { MainScreen(state(Chain.DOMINOS, onlyCodes = true), noop, animate = true) }
 
-    @Test fun editor() = scene("editor", click = "[✎]") { MainScreen(state(), noop, animate = true) }
+    @Test fun editor() = scene("editor", click = "[EDITAR]") { MainScreen(state(), noop, animate = true) }
 
     private fun scene(name: String, click: String? = null, content: @androidx.compose.runtime.Composable () -> Unit) {
         compose.mainClock.autoAdvance = false

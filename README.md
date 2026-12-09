@@ -93,7 +93,7 @@ Los mensajes de Telegram no tienen fecha de caducidad, así que en su lugar se m
 
 1. Descarga `pizza-hack-v0.1.apk` desde la [última release](https://github.com/JavierIH/pizza_hack/releases/latest).
 2. Ábrelo en el móvil y permite instalar apps de origen desconocido si te lo pide.
-3. Toca **`> TARGET [✎]`** en la cabecera, pon tu ciudad, código postal y región, y pulsa **GUARDAR + SCAN**.
+3. Toca **`> TARGET [EDITAR]`** en la cabecera, pon tu ciudad, código postal y región, y pulsa **GUARDAR + SCAN**.
 
 Necesita Android 8.0 o superior.
 

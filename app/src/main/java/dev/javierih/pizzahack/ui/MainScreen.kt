@@ -136,7 +136,7 @@ private fun Header(state: UiState, actions: Actions, animate: Boolean) {
         var editing by remember { mutableStateOf(false) }
         Row(Modifier.clickable { editing = !editing }) {
             TermLine("> TARGET", state.location.label, Neon.Acid)
-            Text(if (editing) "  [-]" else "  [✎]", style = Type.Term, color = Neon.Dim)
+            Text(if (editing) "  [-]" else "  [EDITAR]", style = Type.Term, color = Neon.Dim)
         }
         if (editing) LocationEditor(state.location) { loc -> editing = false; actions.setLocation(loc) }
         TermLine("> PAYLOAD", if (state.onlyDelivery) "PIZZA MEDIANA @ DOMICILIO" else "PIZZA MEDIANA", Neon.Yellow)
