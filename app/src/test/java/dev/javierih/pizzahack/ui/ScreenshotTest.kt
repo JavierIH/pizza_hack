@@ -25,6 +25,47 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
+/** Real deals parsed from pages captured 2026-12-08, shared by the screenshot and README tests. */
+private object SampleData
+
+private fun res(name: String) = SampleData::class.java.classLoader!!.getResource(name)!!.readText()
+
+internal val allDeals: List<Deal> by lazy {
+    val dominos = ChollometroParser.parseCouponPage(res("coupons_dominos.html"), Chain.DOMINOS)
+    val papa = ChollometroParser.parseCouponPage(res("coupons_papajohns.html"), Chain.PAPA_JOHNS)
+    val threads = ChollometroParser.parseSearch(res("search_dominos.html"), Chain.DOMINOS)
+    val mega = threads.first { it.deal.id == "thr:2038611" }
+    val roundup = ChollometroParser.parseRoundup(res("thread_mega.html"), mega.deal)
+    val picodi = PicodiParser.parse(res("picodi_pizzahut.html"), Chain.PIZZA_HUT) +
+        PicodiParser.parse(res("picodi_papajohns.html"), Chain.PAPA_JOHNS)
+    val discoup = DiscoupParser.parse(res("discoup_telepizza.html"), Chain.TELEPIZZA)
+    dedupeDeals(dominos + papa + threads.map { it.deal } + roundup + picodi + discoup)
+}
+
+internal val noop = object : Actions {
+    override fun scan() {}
+    override fun selectChain(c: Chain?) {}
+    override fun toggleMedium() {}
+    override fun toggleZones() {}
+    override fun toggleCodes() {}
+    override fun toggleDelivery() {}
+    override fun copy(code: String) {}
+    override fun open(url: String) {}
+    override fun findStore(c: Chain) {}
+    override fun toggleUsed(id: String) {}
+    override fun toggleSite(site: dev.javierih.pizzahack.data.Site) {}
+    override fun setLocation(loc: dev.javierih.pizzahack.data.Location) {}
+}
+
+internal fun state(chain: Chain? = null, onlyCodes: Boolean = false) = UiState(
+    deals = allDeals.distinctBy { it.code ?: it.id }.visible(true, true, onlyCodes, chain, onlyDelivery = true),
+    totalCount = allDeals.size,
+    chain = chain,
+    onlyCodes = onlyCodes,
+    lastScan = System.currentTimeMillis() - 3 * 60_000,
+    log = listOf("DMN cupones: 11", "DMN chollos: 19", "DMN recopilatorio #2038611: 22 códigos", "PPJ cupones: 10"),
+)
+
 /** Renders the real UI with data parsed from real Chollometro pages (captured 2026-12-08). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -32,44 +73,6 @@ import org.robolectric.annotation.GraphicsMode
 class ScreenshotTest {
 
     @get:Rule val compose = createComposeRule()
-
-    private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
-
-    private val allDeals: List<Deal> by lazy {
-        val dominos = ChollometroParser.parseCouponPage(res("coupons_dominos.html"), Chain.DOMINOS)
-        val papa = ChollometroParser.parseCouponPage(res("coupons_papajohns.html"), Chain.PAPA_JOHNS)
-        val threads = ChollometroParser.parseSearch(res("search_dominos.html"), Chain.DOMINOS)
-        val mega = threads.first { it.deal.id == "thr:2038611" }
-        val roundup = ChollometroParser.parseRoundup(res("thread_mega.html"), mega.deal)
-        val picodi = PicodiParser.parse(res("picodi_pizzahut.html"), Chain.PIZZA_HUT) +
-            PicodiParser.parse(res("picodi_papajohns.html"), Chain.PAPA_JOHNS)
-        val discoup = DiscoupParser.parse(res("discoup_telepizza.html"), Chain.TELEPIZZA)
-        dedupeDeals(dominos + papa + threads.map { it.deal } + roundup + picodi + discoup)
-    }
-
-    private val noop = object : Actions {
-        override fun scan() {}
-        override fun selectChain(c: Chain?) {}
-        override fun toggleMedium() {}
-        override fun toggleZones() {}
-        override fun toggleCodes() {}
-        override fun toggleDelivery() {}
-        override fun copy(code: String) {}
-        override fun open(url: String) {}
-        override fun findStore(c: Chain) {}
-        override fun toggleUsed(id: String) {}
-        override fun toggleSite(site: dev.javierih.pizzahack.data.Site) {}
-        override fun setLocation(loc: dev.javierih.pizzahack.data.Location) {}
-    }
-
-    private fun state(chain: Chain? = null, onlyCodes: Boolean = false) = UiState(
-        deals = allDeals.distinctBy { it.code ?: it.id }.visible(true, true, onlyCodes, chain, onlyDelivery = true),
-        totalCount = allDeals.size,
-        chain = chain,
-        onlyCodes = onlyCodes,
-        lastScan = System.currentTimeMillis() - 3 * 60_000,
-        log = listOf("DMN cupones: 11", "DMN chollos: 19", "DMN recopilatorio #2038611: 22 códigos", "PPJ cupones: 10"),
-    )
 
     @Test fun home() {
         compose.setContent { PizzaTheme { MainScreen(state(), noop, animate = false) } }
