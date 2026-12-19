@@ -15,8 +15,8 @@ android {
         targetSdk = 35
         // Bump both for every release; the tag must match versionName (v0.2 -> "0.2").
         // The in-app updater compares the latest GitHub release tag with versionName.
-        versionCode = 2
-        versionName = "0.2"
+        versionCode = 3
+        versionName = "0.3"
         // Where the updater looks for new releases; -PupdateUrl=... points it at a test server.
         val updateUrl = (project.findProperty("updateUrl") as String?)
             ?: "https://api.github.com/repos/JavierIH/pizza_hack/releases/latest"

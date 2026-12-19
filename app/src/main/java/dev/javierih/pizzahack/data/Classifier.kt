@@ -65,8 +65,24 @@ object Classifier {
         }
     }
 
-    /** First price-like number in the text ("5,95€", "22,47 €", "6.99€"). */
-    fun firstPrice(text: String): Double? =
-        Regex("(\\d{1,3}(?:[.,]\\d{1,2})?)\\s*(?:€|eur)").find(text.lowercase())
-            ?.groupValues?.get(1)?.replace(',', '.')?.toDoubleOrNull()
+    private val PRICE = Regex("(\\d{1,3}(?:[.,]\\d{1,2})?)\\s*(?:€|eur)")
+    /** Words right before an amount that make it approximate or a saving, not a price. */
+    private val NOT_A_PRICE_BEFORE = Regex("(?:en torno a|aprox\\.?|aproximadamente|alrededor de|unos|ahorra(?:s|r)?|descuento de|dto\\.? de)\\s*$")
+    /** Words right after an amount that make it a discount ("5€ de descuento", "3€ dto"). */
+    private val NOT_A_PRICE_AFTER = Regex("^\\s*(?:de descuento|de dto|dto|de regalo|off|menos|de ahorro)")
+
+    /**
+     * First exact price in the text ("5,95€", "22,47 €", "6.99€"). Discounts ("5€ de descuento", "-3€")
+     * and approximations ("en torno a 35€") are not prices.
+     */
+    fun firstPrice(text: String): Double? {
+        val t = normalize(text)
+        for (m in PRICE.findAll(t)) {
+            if (t.getOrNull(m.range.first - 1) == '-') continue // "-3€"
+            if (NOT_A_PRICE_BEFORE.containsMatchIn(t.substring(maxOf(0, m.range.first - 25), m.range.first))) continue
+            if (NOT_A_PRICE_AFTER.containsMatchIn(t.substring(m.range.last + 1))) continue
+            return m.groupValues[1].replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 }
+        }
+        return null
+    }
 }

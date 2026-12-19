@@ -61,6 +61,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             hideOtherZones = repo.hideOtherZones,
             onlyCodes = repo.onlyCodes,
             onlyDelivery = repo.onlyDelivery,
+            onlyPriced = repo.onlyPriced,
             sites = repo.enabledSites(),
             location = repo.location,
             lastScan = repo.lastScan(),
@@ -129,6 +130,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun toggleMedium() { repo.onlyMedium = !repo.onlyMedium; _state.update { it.copy(onlyMedium = repo.onlyMedium) }; recompute() }
     fun toggleZones() { repo.hideOtherZones = !repo.hideOtherZones; _state.update { it.copy(hideOtherZones = repo.hideOtherZones) }; recompute() }
     fun toggleDelivery() { repo.onlyDelivery = !repo.onlyDelivery; _state.update { it.copy(onlyDelivery = repo.onlyDelivery) }; recompute() }
+    fun togglePriced() { repo.onlyPriced = !repo.onlyPriced; _state.update { it.copy(onlyPriced = repo.onlyPriced) }; recompute() }
     fun toggleCodes() { repo.onlyCodes = !repo.onlyCodes; _state.update { it.copy(onlyCodes = repo.onlyCodes) }; recompute() }
     fun toggleUsed(id: String) { repo.toggleUsed(id); recompute() }
     fun toggleSite(site: Site) {
@@ -142,7 +144,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun recompute() {
         val s = _state.value
         val used = repo.usedIds()
-        val list = all.visible(s.onlyMedium, s.hideOtherZones, s.onlyCodes, s.chain, s.onlyDelivery)
+        val list = all.visible(s.onlyMedium, s.hideOtherZones, s.onlyCodes, s.chain, s.onlyDelivery, s.onlyPriced)
             .sortedBy { if (it.id in used) 1 else 0 } // used ones sink to the bottom
         _state.update { it.copy(deals = list, totalCount = all.size, usedIds = used) }
     }
@@ -191,6 +193,7 @@ class MainActivity : ComponentActivity() {
             override fun toggleSite(site: Site) = vm.toggleSite(site)
             override fun setLocation(loc: Location) = vm.setLocation(loc)
             override fun update() = startUpdate()
+            override fun togglePriced() = vm.togglePriced()
             override fun copy(code: String) {
                 getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("code", code))
                 Toast.makeText(this@MainActivity, "> $code COPIADO", Toast.LENGTH_SHORT).show()

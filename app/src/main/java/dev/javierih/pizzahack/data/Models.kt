@@ -93,6 +93,7 @@ data class Deal(
     val firstSeen: Long = System.currentTimeMillis(),
     val postedAt: Long? = null,    // when a message/post was published (Telegram), shown instead of an expiry
 ) {
+    val hasPrice: Boolean get() = price != null && price > 0
     val isExpired: Boolean get() = expiresAt != null && expiresAt < System.currentTimeMillis()
 
     fun toJson(): JSONObject = JSONObject().apply {

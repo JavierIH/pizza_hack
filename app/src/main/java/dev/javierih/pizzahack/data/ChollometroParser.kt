@@ -111,7 +111,9 @@ object ChollometroParser {
             val isNational = t.optJSONObject("selectedLocations")?.optBoolean("isNational")
             val text = "$title ${desc.orEmpty()}"
             val url = "$BASE/ofertas/${t.optString("titleSlug")}-$threadId"
-            val price = if (t.isNull("price") || !t.has("price")) null else t.optDouble("price").takeIf { !it.isNaN() }
+            // The API often leaves "price" empty even when the title states it ("3 medianas 7 € c/u").
+            val price = (if (t.isNull("price") || !t.has("price")) null else t.optDouble("price").takeIf { !it.isNaN() && it > 0 })
+                ?: Classifier.firstPrice(title)
             val code = if (t.optBoolean("isVoucherCodeHidden")) null else t.optStringOrNull("voucherCode")?.trim()
             val deal = Deal(
                 id = "thr:$threadId",

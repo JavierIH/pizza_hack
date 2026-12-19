@@ -64,6 +64,7 @@ data class UiState(
     val hideOtherZones: Boolean = true,
     val onlyCodes: Boolean = false,
     val onlyDelivery: Boolean = true,
+    val onlyPriced: Boolean = true,
     val sites: Set<Site> = Site.entries.toSet(),
     val location: Location = Location.DEFAULT,
     val scanning: Boolean = false,
@@ -88,6 +89,7 @@ interface Actions {
     fun toggleSite(site: Site)
     fun setLocation(loc: Location)
     fun update() {}
+    fun togglePriced() {}
 }
 
 @Composable
@@ -260,6 +262,7 @@ private fun Toggles(state: UiState, actions: Actions) {
         Toggle("SOLO MEDIANAS / GENERAL", state.onlyMedium, actions::toggleMedium)
         Toggle("OCULTAR OTRAS CIUDADES", state.hideOtherZones, actions::toggleZones)
         Toggle("SOLO CON CÓDIGO", state.onlyCodes, actions::toggleCodes)
+        Toggle("SOLO CON PRECIO", state.onlyPriced, actions::togglePriced)
     }
 }
 

@@ -33,7 +33,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         checkUpdate()
         val repo = DealRepository(applicationContext)
         val res = runCatching { repo.scan() }.getOrElse { return Result.retry() }
-        val interesting = res.newDeals.visible(repo.onlyMedium, repo.hideOtherZones, onlyCodes = false, chain = null, onlyDelivery = repo.onlyDelivery)
+        val interesting = res.newDeals.visible(repo.onlyMedium, repo.hideOtherZones, onlyCodes = false, chain = null, onlyDelivery = repo.onlyDelivery, onlyPriced = repo.onlyPriced)
         if (interesting.isNotEmpty()) notify(interesting.size, interesting.take(5).map {
             "${it.chain.short} ${it.code?.let { c -> "[$c] " } ?: ""}${it.title}"
         })

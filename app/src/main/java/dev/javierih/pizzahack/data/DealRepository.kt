@@ -72,6 +72,9 @@ class DealRepository(context: Context) {
             Classifier.home = v.terms()
         }
 
+    var onlyPriced: Boolean
+        get() = prefs.getBoolean("onlyPriced", true)
+        set(v) = prefs.edit().putBoolean("onlyPriced", v).apply()
     var onlyDelivery: Boolean
         get() = prefs.getBoolean("onlyDelivery", true)
         set(v) = prefs.edit().putBoolean("onlyDelivery", v).apply()
@@ -184,6 +187,7 @@ class DealRepository(context: Context) {
 /** Filtering + ordering used by both the UI and notifications. */
 fun List<Deal>.visible(
     onlyMedium: Boolean, hideOtherZones: Boolean, onlyCodes: Boolean, chain: Chain?, onlyDelivery: Boolean = false,
+    onlyPriced: Boolean = false,
 ): List<Deal> =
     asSequence()
         .filterNot { it.isExpired }
@@ -192,6 +196,7 @@ fun List<Deal>.visible(
         .filter { !hideOtherZones || it.zone != Zone.ELSEWHERE }
         .filter { !onlyCodes || it.code != null }
         .filter { !onlyDelivery || it.channel != Channel.PICKUP }
+        .filter { !onlyPriced || it.hasPrice } // "2x1" / "50%" without a stated price are useless
         .sortedWith(
             compareBy<Deal> { it.size.rank }
                 .thenBy { if (it.code != null) 0 else 1 }
