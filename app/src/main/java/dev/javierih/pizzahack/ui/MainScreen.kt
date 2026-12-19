@@ -177,7 +177,7 @@ private fun UpdateBanner(r: Release, status: String?, actions: Actions) {
         if (status != null) Text(status, style = Type.Term, color = Neon.Text)
         val busy = status != null && !status.startsWith("ERROR")
         PixelButton(
-            if (busy) "ACTUALIZANDO…" else "⬇ ACTUALIZAR A v${r.version}",
+            if (busy) "ACTUALIZANDO…" else ">> ACTUALIZAR A v${r.version}",
             color = if (busy) Neon.Dim else Neon.Yellow,
             modifier = Modifier.fillMaxWidth(),
         ) { if (!busy) actions.update() }
