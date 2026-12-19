@@ -8,6 +8,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -23,21 +24,27 @@ import dev.javierih.pizzahack.data.Deal
 import dev.javierih.pizzahack.data.DealRepository
 import dev.javierih.pizzahack.data.Location
 import dev.javierih.pizzahack.data.Site
+import dev.javierih.pizzahack.data.Updater
 import dev.javierih.pizzahack.data.visible
 import dev.javierih.pizzahack.ui.Actions
 import dev.javierih.pizzahack.ui.MainScreen
 import dev.javierih.pizzahack.ui.PizzaTheme
 import dev.javierih.pizzahack.ui.UiState
 import dev.javierih.pizzahack.work.ScanWorker
+import dev.javierih.pizzahack.work.UpdateInstaller
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 class PizzaApp : Application() {
     override fun onCreate() {
         super.onCreate()
         ScanWorker.ensureChannel(this)
+        UpdateInstaller.ensureChannel(this)
         ScanWorker.schedule(this)
     }
 }
@@ -61,6 +68,38 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         )
         recompute()
         if (System.currentTimeMillis() - repo.lastScan() > 30 * 60_000L) scan()
+        checkUpdate()
+    }
+
+    // ------------------------------------------------------------------ self-update
+
+    private var updateJob: Job? = null
+
+    /** Looks for a newer GitHub release; [then] runs if one is found. */
+    fun checkUpdate(then: (() -> Unit)? = null) {
+        viewModelScope.launch {
+            val r = runCatching { Updater.check(BuildConfig.VERSION_NAME) }.getOrNull() ?: return@launch
+            _state.update { it.copy(update = r) }
+            then?.invoke()
+        }
+    }
+
+    /** Downloads the new APK and hands it to the system installer. */
+    fun downloadAndInstall() {
+        val r = _state.value.update ?: return
+        if (updateJob?.isActive == true) return
+        updateJob = viewModelScope.launch {
+            _state.update { it.copy(updateStatus = "DESCARGANDO 0%") }
+            runCatching {
+                var last = -1
+                val apk = Updater.download(getApplication(), r) { f ->
+                    val pct = (f * 100).toInt()
+                    if (pct != last) { last = pct; _state.update { it.copy(updateStatus = "DESCARGANDO $pct%") } }
+                }
+                _state.update { it.copy(updateStatus = "INSTALANDO…") }
+                withContext(Dispatchers.IO) { UpdateInstaller.install(getApplication(), apk) }
+            }.onFailure { e -> _state.update { it.copy(updateStatus = "ERROR: ${e.message ?: e.javaClass.simpleName}") } }
+        }
     }
 
     private var rescanQueued = false
@@ -112,6 +151,29 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 class MainActivity : ComponentActivity() {
     private val vm: MainViewModel by viewModels()
     private val notifPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    // Returning from "install unknown apps" settings: continue the update if it was allowed.
+    private val installPermission = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        if (packageManager.canRequestPackageInstalls()) vm.downloadAndInstall()
+        else Toast.makeText(this, "> SIN PERMISO PARA INSTALAR", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun startUpdate() {
+        if (packageManager.canRequestPackageInstalls()) return vm.downloadAndInstall()
+        Toast.makeText(this, "Permite instalar apps de PIZZA//HACK para actualizar", Toast.LENGTH_LONG).show()
+        installPermission.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+    }
+
+    /** Opened from the "new version" notification: update right away. */
+    private fun handleUpdateIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra(UpdateInstaller.EXTRA_UPDATE, false) != true) return
+        intent.removeExtra(UpdateInstaller.EXTRA_UPDATE)
+        if (vm.state.value.update != null) startUpdate() else vm.checkUpdate { startUpdate() }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleUpdateIntent(intent)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -128,6 +190,7 @@ class MainActivity : ComponentActivity() {
             override fun toggleUsed(id: String) = vm.toggleUsed(id)
             override fun toggleSite(site: Site) = vm.toggleSite(site)
             override fun setLocation(loc: Location) = vm.setLocation(loc)
+            override fun update() = startUpdate()
             override fun copy(code: String) {
                 getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("code", code))
                 Toast.makeText(this@MainActivity, "> $code COPIADO", Toast.LENGTH_SHORT).show()
@@ -142,6 +205,7 @@ class MainActivity : ComponentActivity() {
             val state by vm.state.collectAsStateWithLifecycle()
             PizzaTheme { MainScreen(state, actions) }
         }
+        if (savedInstanceState == null) handleUpdateIntent(intent)
     }
 
     private fun view(uri: Uri) {

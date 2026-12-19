@@ -40,10 +40,12 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.javierih.pizzahack.BuildConfig
 import dev.javierih.pizzahack.data.Chain
 import dev.javierih.pizzahack.data.Channel
 import dev.javierih.pizzahack.data.Deal
 import dev.javierih.pizzahack.data.Location
+import dev.javierih.pizzahack.data.Release
 import dev.javierih.pizzahack.data.Site
 import dev.javierih.pizzahack.data.SizeFit
 import dev.javierih.pizzahack.data.Source
@@ -67,6 +69,9 @@ data class UiState(
     val scanning: Boolean = false,
     val lastScan: Long = 0,
     val log: List<String> = emptyList(),
+    val version: String = BuildConfig.VERSION_NAME,
+    val update: Release? = null,             // newer release on GitHub, if any
+    val updateStatus: String? = null,        // "DESCARGANDO 40%", errors…; null when idle
 )
 
 interface Actions {
@@ -82,6 +87,7 @@ interface Actions {
     fun toggleUsed(id: String)
     fun toggleSite(site: Site)
     fun setLocation(loc: Location)
+    fun update() {}
 }
 
 @Composable
@@ -129,9 +135,10 @@ private fun Header(state: UiState, actions: Actions, animate: Boolean) {
             Column {
                 GlitchText("PIZZA//HACK", Type.Logo, animate = animate)
                 Spacer(Modifier.height(4.dp))
-                Text("CODE SCANNER v1.0", style = Type.PixelSmall, color = Neon.Cyan)
+                Text("CODE SCANNER v${state.version}", style = Type.PixelSmall, color = Neon.Cyan)
             }
         }
+        state.update?.let { r -> UpdateBanner(r, state.updateStatus, actions) }
         Spacer(Modifier.height(4.dp))
         var editing by remember { mutableStateOf(false) }
         Row(Modifier.clickable { editing = !editing }) {
@@ -155,6 +162,23 @@ private fun Header(state: UiState, actions: Actions, animate: Boolean) {
             modifier = Modifier.fillMaxWidth(),
             big = true,
         ) { if (!state.scanning) actions.scan() }
+    }
+}
+
+@Composable
+private fun UpdateBanner(r: Release, status: String?, actions: Actions) {
+    Column(
+        Modifier.fillMaxWidth().pixelBorder(Neon.Yellow, Neon.Void, px = 2.dp).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        TermLine("> UPDATE", "v${r.version} DISPONIBLE", Neon.Yellow)
+        if (status != null) Text(status, style = Type.Term, color = Neon.Text)
+        val busy = status != null && !status.startsWith("ERROR")
+        PixelButton(
+            if (busy) "ACTUALIZANDO…" else "⬇ ACTUALIZAR A v${r.version}",
+            color = if (busy) Neon.Dim else Neon.Yellow,
+            modifier = Modifier.fillMaxWidth(),
+        ) { if (!busy) actions.update() }
     }
 }
 

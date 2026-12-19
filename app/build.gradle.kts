@@ -13,8 +13,14 @@ android {
         applicationId = "dev.javierih.pizzahack"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        // Bump both for every release; the tag must match versionName (v0.2 -> "0.2").
+        // The in-app updater compares the latest GitHub release tag with versionName.
+        versionCode = 2
+        versionName = "0.2"
+        // Where the updater looks for new releases; -PupdateUrl=... points it at a test server.
+        val updateUrl = (project.findProperty("updateUrl") as String?)
+            ?: "https://api.github.com/repos/JavierIH/pizza_hack/releases/latest"
+        buildConfigField("String", "UPDATE_URL", "\"$updateUrl\"")
     }
 
     buildTypes {
@@ -29,7 +35,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     testOptions { unitTests { isIncludeAndroidResources = true } }
 }
 

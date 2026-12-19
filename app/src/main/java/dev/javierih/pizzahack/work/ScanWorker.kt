@@ -18,9 +18,11 @@ import androidx.work.NetworkType
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import dev.javierih.pizzahack.BuildConfig
 import dev.javierih.pizzahack.MainActivity
 import dev.javierih.pizzahack.R
 import dev.javierih.pizzahack.data.DealRepository
+import dev.javierih.pizzahack.data.Updater
 import dev.javierih.pizzahack.data.visible
 import java.util.concurrent.TimeUnit
 
@@ -28,6 +30,7 @@ import java.util.concurrent.TimeUnit
 class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
 
     override suspend fun doWork(): Result {
+        checkUpdate()
         val repo = DealRepository(applicationContext)
         val res = runCatching { repo.scan() }.getOrElse { return Result.retry() }
         val interesting = res.newDeals.visible(repo.onlyMedium, repo.hideOtherZones, onlyCodes = false, chain = null, onlyDelivery = repo.onlyDelivery)
@@ -35,6 +38,15 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
             "${it.chain.short} ${it.code?.let { c -> "[$c] " } ?: ""}${it.title}"
         })
         return Result.success()
+    }
+
+    /** Notifies once per new version found on GitHub. */
+    private suspend fun checkUpdate() {
+        val r = runCatching { Updater.check(BuildConfig.VERSION_NAME) }.getOrNull() ?: return
+        val prefs = applicationContext.getSharedPreferences("pizzahack", Context.MODE_PRIVATE)
+        if (prefs.getString(KEY_UPDATE_NOTIFIED, null) == r.version) return
+        UpdateInstaller.notifyAvailable(applicationContext, r)
+        prefs.edit().putString(KEY_UPDATE_NOTIFIED, r.version).apply()
     }
 
     private fun notify(count: Int, lines: List<String>) {
@@ -62,6 +74,7 @@ class ScanWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
     companion object {
         const val CHANNEL = "new_deals"
         private const val WORK = "pizza-scan"
+        private const val KEY_UPDATE_NOTIFIED = "updateNotified"
 
         fun ensureChannel(ctx: Context) {
             val nm = ctx.getSystemService(NotificationManager::class.java)
